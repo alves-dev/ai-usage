@@ -27,7 +27,32 @@
       "invalid_webhook_id": "Use 8 to 128 characters containing only letters, numbers, underscores, or hyphens."
     },
     "abort": {
-      "already_configured": "AI Usage is already configured."
+      "already_configured": "AI Usage is already configured.",
+      "codex_connection_failed": "The Codex account could not be connected or its usage could not be read.",
+      "codex_account_unidentified": "The Codex response did not contain a stable account identifier."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AI Usage connections",
+        "description": "Manage accounts collected directly by Home Assistant.",
+        "data": {
+          "action": "Action"
+        }
+      },
+      "codex_auth": {
+        "title": "Connect Codex account",
+        "description": "Sign in with the ChatGPT subscription that owns the Codex usage limits."
+      },
+      "codex_creation": {
+        "title": "Validating Codex account",
+        "description": "Home Assistant is validating the account and reading its current usage."
+      }
+    },
+    "abort": {
+      "codex_connection_failed": "The Codex account could not be connected or its usage could not be read.",
+      "codex_account_unidentified": "The Codex response did not contain a stable account identifier."
     }
   }
 }

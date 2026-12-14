@@ -3,6 +3,15 @@
 All user-relevant changes to this project are documented in this file.
 
 ---
+## [Unreleased]
+
+### Added
+
+- Added the Codex Account Connection flow with OAuth + PKCE authentication.
+- Added direct periodic Codex usage collection inside Home Assistant.
+- Added dedicated `codex_account` devices and normalized usage-window entities.
+- Preserved the existing webhook collector and provider flow.
+
 ## [2026.8.1] - 2026-08-21
 
 ### Fixed

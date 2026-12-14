@@ -64,8 +64,24 @@ The integration currently supports data from [`Codex`, `Ollama Cloud`]:
 
 ## How It Works
 
-AI Usage does not access your AI account directly and does not log in to external
-services. It works as an entry point inside Home Assistant.
+AI Usage supports two collection modes:
+
+1. **Webhook collectors** — the existing mode. A browser extension, local script,
+   or another collector sends a normalized payload to Home Assistant.
+2. **Codex Account Connection** — Home Assistant authenticates a ChatGPT/Codex
+   account with OAuth + PKCE, polls the Codex usage endpoint, and creates a
+   dedicated device with provider-specific entities.
+
+The webhook flow remains available and is not replaced by the direct connection.
+Direct accounts are stored in the integration options and refreshed automatically;
+access and refresh tokens are never written to logs.
+
+To connect an account, open the integration's **Configure** action in Home
+Assistant and choose **Connect Codex account**. The OAuth flow must be completed
+in the same Home Assistant instance where the integration is configured.
+
+The direct Codex collector depends on endpoints used by the Codex/ChatGPT client
+and may need maintenance if OpenAI changes that interface.
 
 An external collector sends data to a Home Assistant webhook. The integration
 validates that data, identifies the account, and updates sensors that you can use

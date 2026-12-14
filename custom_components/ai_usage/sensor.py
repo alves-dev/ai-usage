@@ -866,6 +866,7 @@ def _account_attributes(state: AccountState) -> dict[str, Any]:
         "username": _mapping_str(state.account_data, "username"),
         "email": _mapping_str(state.account_data, "email"),
         "plan_type": _mapping_str(state.plan_data, "type"),
+        "collection_method": state.source,
     }
 
 

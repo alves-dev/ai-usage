@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 import logging
 from typing import Any
@@ -11,12 +11,18 @@ from typing import Any
 from aiohttp.web import Request, Response, json_response
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_time_interval
 
+from .codex_auth import CodexAuth
+from .codex_client import CodexApiError, CodexClient
+from .codex_usage import normalize_codex_usage
 from .const import (
     EVENT_WEBHOOK_RECEIVED,
     INGEST_STATUS_INVALID_JSON,
     INGEST_STATUS_OK,
+    PROVIDER_CODEX_ACCOUNT,
     UNKNOWN_PROVIDER_CONFIGURATION_URL,
     account_update_signal,
     accounts_changed_signal,
@@ -32,6 +38,7 @@ from .models import (
     IngestResult,
     IntegrationState,
     PayloadEnvelope,
+    ProviderError,
     ProviderMetadata,
 )
 from .providers import PROVIDER_HANDLERS
@@ -55,6 +62,7 @@ class AIUsageRuntime:
         self._storage = AIUsageStorage(hass, entry.entry_id)
         self._account_sensor_callbacks: list[AccountCallback] = []
         self._account_binary_sensor_callbacks: list[AccountCallback] = []
+        self._codex_unsubscribers: list[Callable[[], None]] = []
 
     async def async_setup(self) -> None:
         """Load runtime state required before platforms are set up."""
@@ -65,9 +73,13 @@ class AIUsageRuntime:
             self.accounts[key] = account
 
         self._update_known_account_counts()
+        self._setup_codex_accounts()
 
     async def async_unload(self) -> None:
         """Release runtime callbacks."""
+        for unsubscribe in self._codex_unsubscribers:
+            unsubscribe()
+        self._codex_unsubscribers.clear()
         self._account_sensor_callbacks.clear()
         self._account_binary_sensor_callbacks.clear()
 
@@ -294,6 +306,166 @@ class AIUsageRuntime:
             counts[provider] = counts.get(provider, 0) + 1
         self.integration_state.known_accounts = len(self.accounts)
         self.integration_state.known_accounts_by_provider = counts
+
+    def _setup_codex_accounts(self) -> None:
+        """Schedule polling for internally connected Codex accounts."""
+        options = getattr(self.entry, "options", {})
+        for record in options.get("codex_accounts", []):
+            if not isinstance(record, dict) or not record.get("account_id"):
+                continue
+            account_id = str(record["account_id"])
+            self.hass.async_create_task(self.async_refresh_codex_account(record))
+            interval = int(options.get("collection_interval", 300))
+            unsubscribe = async_track_time_interval(
+                self.hass,
+                lambda _now, record=record: self.async_refresh_codex_account(record),
+                timedelta(
+                    seconds=max(
+                        60,
+                        interval,
+                    )
+                ),
+            )
+            self._codex_unsubscribers.append(unsubscribe)
+            _LOGGER.debug("Scheduled Codex account polling for %s", account_id)
+
+    async def async_refresh_codex_account(self, record: dict[str, Any]) -> None:
+        """Fetch and apply one internally connected Codex account."""
+        account_id = str(record.get("account_id", "")).strip()
+        token = record.get("token")
+        if not account_id or not isinstance(token, dict):
+            return
+
+        auth = CodexAuth(
+            access_token=str(token.get("access_token", "")),
+            refresh_token=str(token.get("refresh_token", "")),
+            account_id=account_id,
+        )
+        client = CodexClient(async_get_clientsession(self.hass))
+        try:
+            try:
+                usage = await client.fetch_usage(auth)
+            except CodexApiError as err:
+                if err.status != HTTPStatus.UNAUTHORIZED:
+                    raise
+                auth = await client.refresh(auth)
+                usage = await client.fetch_usage(auth)
+                self._update_codex_record_token(account_id, auth)
+            await self._apply_codex_usage(record, usage)
+        except Exception as err:
+            _LOGGER.warning("Codex usage collection failed for %s: %s", account_id, err)
+            self._apply_codex_error(record, str(err))
+
+    async def _apply_codex_usage(
+        self,
+        record: dict[str, Any],
+        payload: dict[str, Any],
+    ) -> None:
+        """Apply normalized Codex usage to a dedicated account device."""
+        now = datetime.now(UTC)
+        account_id = str(record["account_id"])
+        key = (PROVIDER_CODEX_ACCOUNT, account_id)
+        account = self.accounts.get(key)
+        created = account is None
+        if account is None:
+            account = AccountState(
+                provider=PROVIDER_CODEX_ACCOUNT,
+                account_key=account_id,
+                account_key_quality="stable",
+                account_label=str(record.get("label") or account_id),
+            )
+            self.accounts[key] = account
+
+        normalized = normalize_codex_usage(payload)
+        account.account_data = {
+            "id": account_id,
+            "id_kind": "provider_account_id",
+            "label": account.account_label,
+            "email": record.get("email"),
+        }
+        account.plan_data = normalized["plan"]
+        account.usage_data = normalized
+        account.status = "ok"
+        account.error = None
+        account.source = "codex_account_connection"
+        account.source_version = "1"
+        account.schema_version = "codex_wham_usage"
+        account.collected_at = now
+        account.last_received_at = now
+        account.request_count += 1
+        await self._persist_and_notify_codex_account(account, created)
+
+    def _apply_codex_error(self, record: dict[str, Any], message: str) -> None:
+        """Record a collection error on the dedicated Codex account device."""
+        account_id = str(record.get("account_id", ""))
+        if not account_id:
+            return
+        key = (PROVIDER_CODEX_ACCOUNT, account_id)
+        account = self.accounts.get(key)
+        created = account is None
+        if account is None:
+            account = AccountState(
+                provider=PROVIDER_CODEX_ACCOUNT,
+                account_key=account_id,
+                account_key_quality="stable",
+                account_label=str(record.get("label") or account_id),
+            )
+            self.accounts[key] = account
+        account.status = "provider_unavailable"
+        account.error = ProviderError("collection_error", message)
+        account.source = "codex_account_connection"
+        account.source_version = "1"
+        account.last_received_at = datetime.now(UTC)
+        account.request_count += 1
+        self.hass.async_create_task(
+            self._persist_and_notify_codex_account(account, created)
+        )
+
+    async def _persist_and_notify_codex_account(
+        self,
+        account: AccountState,
+        created: bool,
+    ) -> None:
+        """Persist and notify entities for a direct Codex account."""
+        self._update_known_account_counts()
+        await self._storage.async_save_accounts(self.account_states)
+        if created:
+            self._notify_new_account(account)
+            async_dispatcher_send(
+                self.hass,
+                accounts_changed_signal(self.entry.entry_id),
+            )
+        async_dispatcher_send(
+            self.hass,
+            account_update_signal(
+                self.entry.entry_id,
+                account.provider,
+                account.account_key,
+            ),
+        )
+        async_dispatcher_send(
+            self.hass,
+            provider_update_signal(self.entry.entry_id, account.provider),
+        )
+
+    def _update_codex_record_token(self, account_id: str, auth: CodexAuth) -> None:
+        """Persist a rotated Codex token without logging its contents."""
+        options = getattr(self.entry, "options", {})
+        accounts = []
+        for current_record in options.get("codex_accounts", []):
+            record = current_record
+            if record.get("account_id") == account_id:
+                record = {
+                    **record,
+                    "token": {
+                        "access_token": auth.access_token,
+                        "refresh_token": auth.refresh_token,
+                        "account_id": account_id,
+                    },
+                }
+            accounts.append(record)
+        new_options = {**options, "codex_accounts": accounts}
+        self.hass.config_entries.async_update_entry(self.entry, options=new_options)
 
 
 def _metadata_compare(account: AccountState | None) -> dict[str, Any] | None:
