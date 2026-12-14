@@ -39,6 +39,16 @@ from .models import AccountState, IntegrationState
 from .providers.base import parse_datetime
 from .runtime import AIUsageRuntime
 
+ICON_AVAILABLE = "mdi:gauge-empty"
+ICON_RESET_AT = "mdi:calendar-clock"
+
+
+def _last_error_code(state: AccountState) -> str | None:
+    """Return the last error code or the successful-sample marker."""
+    if state.error is not None:
+        return state.error.code
+    return "none" if state.has_sample else None
+
 
 @dataclass(frozen=True, kw_only=True)
 class AIUsageIntegrationSensorDescription(SensorEntityDescription):
@@ -187,11 +197,7 @@ COMMON_ACCOUNT_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] 
         icon="mdi:alert-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        value_fn=lambda state: (
-            state.error.code
-            if state.error is not None
-            else ("none" if state.has_sample else None)
-        ),
+        value_fn=_last_error_code,
         attributes_fn=lambda state: _drop_none(
             {
                 "message": state.error.message if state.error is not None else None,
@@ -269,7 +275,7 @@ CODEX_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
     AIUsageAccountSensorDescription(
         key="five_hour_usage_available_percent",
         name="5-hour limit available",
-        icon="mdi:gauge-empty",
+        icon=ICON_AVAILABLE,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
@@ -288,7 +294,7 @@ CODEX_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
     AIUsageAccountSensorDescription(
         key="five_hour_usage_reset_at",
         name="5-hour limit reset at",
-        icon="mdi:calendar-clock",
+        icon=ICON_RESET_AT,
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda state: _codex_window_datetime(
             state,
@@ -352,7 +358,7 @@ CODEX_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
     AIUsageAccountSensorDescription(
         key="weekly_usage_available_percent",
         name="Weekly limit available",
-        icon="mdi:gauge-empty",
+        icon=ICON_AVAILABLE,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
@@ -458,7 +464,7 @@ OLLAMA_CLOUD_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = 
     AIUsageAccountSensorDescription(
         key="session_usage_reset_at",
         name="Session usage reset at",
-        icon="mdi:calendar-clock",
+        icon=ICON_RESET_AT,
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda state: _ollama_usage_datetime(
             state,
@@ -809,7 +815,7 @@ def _window_sensor_descriptions(
         AIUsageAccountSensorDescription(
             key=f"{prefix}_available_percent",
             name=f"{label} available",
-            icon="mdi:gauge-empty",
+            icon=ICON_AVAILABLE,
             native_unit_of_measurement=PERCENTAGE,
             state_class=SensorStateClass.MEASUREMENT,
             suggested_display_precision=1,
@@ -827,7 +833,7 @@ def _window_sensor_descriptions(
         AIUsageAccountSensorDescription(
             key=f"{prefix}_reset_at",
             name=f"{label} reset at",
-            icon="mdi:calendar-clock",
+            icon=ICON_RESET_AT,
             device_class=SensorDeviceClass.TIMESTAMP,
             value_fn=lambda state, window_id=window_id: _window_datetime(
                 state, window_id

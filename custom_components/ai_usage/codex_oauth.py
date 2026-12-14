@@ -108,7 +108,7 @@ def _id_token_claims(value: object) -> dict[str, Any]:
         encoded += "=" * (-len(encoded) % 4)
 
         return json.loads(base64.urlsafe_b64decode(encoded).decode())
-    except ValueError, UnicodeError, json.JSONDecodeError:
+    except ValueError, UnicodeError:
         _LOGGER.debug("Codex ID token did not contain readable claims")
         return {}
 

@@ -55,12 +55,12 @@ def _usage_limit_resets(value: object) -> dict[str, Any]:
         else None
     )
     credits = value.get("credits")
-    available = []
+    available_credits = []
     if isinstance(credits, list):
         for item in credits:
             if not isinstance(item, Mapping) or item.get("status") != "available":
                 continue
-            available.append(
+            available_credits.append(
                 {
                     key: item[key]
                     for key in (
@@ -75,8 +75,8 @@ def _usage_limit_resets(value: object) -> dict[str, Any]:
             )
 
     if available_count is None:
-        available_count = len(available)
-    return {"available_count": available_count, "available": available}
+        available_count = len(available_credits)
+    return {"available_count": available_count, "available": available_credits}
 
 
 def _windows_from_limit(

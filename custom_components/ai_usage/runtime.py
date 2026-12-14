@@ -75,25 +75,36 @@ class AIUsageRuntime:
             key = (account.provider, account.account_key)
             self.accounts[key] = account
 
-        connected_account_ids = {
-            str(record["account_id"])
-            for record in getattr(self.entry, "options", {}).get("codex_accounts", [])
-            if isinstance(record, dict) and record.get("account_id")
-        }
-        orphaned_account_ids = {
-            account.account_key
-            for account in self.account_states
-            if account.provider == PROVIDER_CODEX_ACCOUNT
-            and account.account_key not in connected_account_ids
-        }
-        orphaned_account_ids.update(
-            self._registered_codex_account_ids() - connected_account_ids
+        connected_account_ids = self._connected_codex_account_ids()
+        orphaned_account_ids = self._orphaned_codex_account_ids(
+            connected_account_ids
         )
         if orphaned_account_ids:
             await self.async_remove_codex_accounts(orphaned_account_ids)
 
         self._update_known_account_counts()
         self._setup_codex_accounts()
+
+    def _connected_codex_account_ids(self) -> set[str]:
+        """Return Codex account IDs configured on the entry."""
+        return {
+            str(record["account_id"])
+            for record in getattr(self.entry, "options", {}).get("codex_accounts", [])
+            if isinstance(record, dict) and record.get("account_id")
+        }
+
+    def _orphaned_codex_account_ids(self, connected_account_ids: set[str]) -> set[str]:
+        """Find saved or registered Codex accounts without a connection."""
+        orphaned_ids = {
+            account.account_key
+            for account in self.account_states
+            if account.provider == PROVIDER_CODEX_ACCOUNT
+            and account.account_key not in connected_account_ids
+        }
+        orphaned_ids.update(
+            self._registered_codex_account_ids() - connected_account_ids
+        )
+        return orphaned_ids
 
     async def async_unload(self) -> None:
         """Release runtime callbacks."""
@@ -339,7 +350,7 @@ class AIUsageRuntime:
 
     async def async_handle_webhook(
         self,
-        hass: HomeAssistant,
+        _hass: HomeAssistant,
         webhook_id: str,
         request: Request,
     ) -> Response:

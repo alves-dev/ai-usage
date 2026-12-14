@@ -28,3 +28,13 @@
 *Context Mesh added: 2026-12-14.*
 *This file records the state documented from the existing codebase.*
 *Future context changes will be recorded below.*
+
+## 2026-12-14 — SonarQube quality findings
+
+- Refactored the webhook runtime setup and presentation helpers to reduce
+  complexity while preserving Home Assistant callback and sensor behavior.
+- Removed redundant exception types, clarified a shadowing local name, and
+  consolidated repeated sensor icon values.
+- Simplified nested card expressions and updated the browser globals and string
+  escaping calls flagged by SonarQube.
+- Local test coverage is now 82%; the full suite passes (108 tests).

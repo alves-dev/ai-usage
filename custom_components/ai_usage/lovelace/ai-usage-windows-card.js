@@ -70,6 +70,15 @@ class AIUsageWindowsCard extends HTMLElement {
     const problem = account?.state === "unavailable" || account?.state === "unknown";
     const title = this._config.title || account?.state || "AI Usage";
     const updated = this._updatedAt(account, windows);
+    let availabilityClass = "offline";
+    let availabilityLabel = "At limit";
+    if (problem) {
+      availabilityClass = "problem";
+      availabilityLabel = "Unavailable";
+    } else if (available) {
+      availabilityClass = "available";
+      availabilityLabel = "Available";
+    }
 
     card.innerHTML = `
       <section class="shell">
@@ -80,9 +89,9 @@ class AIUsageWindowsCard extends HTMLElement {
             <h1>${this._escape(title)}</h1>
             ${this._config.show_account && account ? `<div class="account">${this._escape(account.state)}</div>` : ""}
           </div>
-          <div class="availability ${problem ? "problem" : available ? "available" : "offline"}">
+          <div class="availability ${availabilityClass}">
             <span class="dot"></span>
-            ${problem ? "Unavailable" : available ? "Available" : "At limit"}
+            ${availabilityLabel}
           </div>
         </header>
         <div class="rule"></div>
@@ -98,7 +107,14 @@ class AIUsageWindowsCard extends HTMLElement {
     const reset = this._state(config.reset_entity);
     const remaining = available ?? (used == null ? null : 100 - used);
     const value = remaining == null ? null : Math.max(0, Math.min(100, remaining));
-    const tone = value == null ? "unknown" : value <= this._config.critical_threshold ? "critical" : value <= this._config.warning_threshold ? "warning" : "good";
+    let tone = "good";
+    if (value == null) {
+      tone = "unknown";
+    } else if (value <= this._config.critical_threshold) {
+      tone = "critical";
+    } else if (value <= this._config.warning_threshold) {
+      tone = "warning";
+    }
     return {
       label: config.label || "Usage window",
       value,
@@ -114,7 +130,12 @@ class AIUsageWindowsCard extends HTMLElement {
     const value = item.value == null ? "—" : `${Math.round(item.value)}%`;
     const used = item.used ?? (item.value == null ? null : 100 - item.value);
     const width = used == null ? 0 : Math.max(0, Math.min(100, used));
-    const limitText = item.limitReached ? "Limit reached" : item.reset ? `Resets ${this._relative(item.reset, true)}` : "Reset unavailable";
+    let limitText = "Reset unavailable";
+    if (item.limitReached) {
+      limitText = "Limit reached";
+    } else if (item.reset) {
+      limitText = `Resets ${this._relative(item.reset, true)}`;
+    }
     return `
       <article class="window ${item.tone}">
         <div class="window-top">
@@ -168,7 +189,7 @@ class AIUsageWindowsCard extends HTMLElement {
   }
 
   _escape(value) {
-    return String(value ?? "").replace(/[&<>'"]/g, (char) => ({
+    return String(value ?? "").replaceAll(/[&<>'"]/g, (char) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", "\"": "&quot;",
     }[char]));
   }
@@ -310,8 +331,8 @@ if (!customElements.get("ai-usage-windows-card")) {
 if (!customElements.get("ai-usage-windows-card-editor")) {
   customElements.define("ai-usage-windows-card-editor", AIUsageWindowsCardEditor);
 }
-window.customCards = window.customCards || [];
-window.customCards.push({
+globalThis.customCards = globalThis.customCards || [];
+globalThis.customCards.push({
   type: "ai-usage-windows-card",
   name: "AI Usage Windows",
   description: "Shows AI usage windows, remaining capacity, limits, and reset times.",

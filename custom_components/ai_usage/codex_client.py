@@ -205,7 +205,7 @@ def _account_id_from_id_token(value: object) -> str | None:
         encoded = value.split(".")[1]
         encoded += "=" * (-len(encoded) % 4)
         claims = json.loads(base64.urlsafe_b64decode(encoded).decode())
-    except ValueError, UnicodeError, json.JSONDecodeError:
+    except ValueError, UnicodeError:
         return None
     if not isinstance(claims, dict):
         return None
