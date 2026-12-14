@@ -54,10 +54,10 @@ def _usage_limit_resets(value: object) -> dict[str, Any]:
         if isinstance(raw_count, int) and not isinstance(raw_count, bool)
         else None
     )
-    credits = value.get("credits")
+    credit_records = value.get("credits")
     available_credits = []
-    if isinstance(credits, list):
-        for item in credits:
+    if isinstance(credit_records, list):
+        for item in credit_records:
             if not isinstance(item, Mapping) or item.get("status") != "available":
                 continue
             available_credits.append(

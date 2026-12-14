@@ -37,4 +37,6 @@
   consolidated repeated sensor icon values.
 - Simplified nested card expressions and updated the browser globals and string
   escaping calls flagged by SonarQube.
-- Local test coverage is now 82%; the full suite passes (108 tests).
+- Split registry account discovery into focused helpers, removed the remaining
+  Sonar findings, and added focused provider and entity setup tests.
+- Local test coverage is now 86%; the full suite passes (114 tests).

@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 from homeassistant.const import UnitOfTime
 
+from custom_components.ai_usage.const import DOMAIN
 from custom_components.ai_usage.models import AccountState, IntegrationState
 from custom_components.ai_usage.sensor import (
     COMMON_ACCOUNT_SENSOR_DESCRIPTIONS,
     INTEGRATION_SENSOR_DESCRIPTIONS,
+    AIUsageAccountSensor,
+    AIUsageIntegrationSensor,
     _account_sensor_descriptions,
+    async_setup_entry,
 )
 
 AGE_MINUTES_LOWER = 29.8
@@ -19,6 +25,8 @@ AGE_MINUTES_UPPER = 30.2
 SHORT_USED_PERCENT = 12.5
 SHORT_AVAILABLE_PERCENT = 87.5
 EXPECTED_WINDOW_COUNT = 2
+INITIAL_ENTITY_BATCH_COUNT = 2
+NEW_ACCOUNT_ENTITY_BATCH_COUNT = 3
 
 
 def _state(codex_payload: dict[str, Any]) -> AccountState:
@@ -163,3 +171,63 @@ def test_ingest_status_attributes_do_not_expose_webhook_id() -> None:
         if item.key == "last_ingest_status"
     )
     assert "webhook_id" not in description.attributes_fn(IntegrationState())
+
+
+def test_sensor_entities_read_runtime_values_and_account_picture() -> None:
+    """Integration and account entities expose their current runtime values."""
+    account = AccountState(
+        provider="codex",
+        account_key="acct-test",
+        account_key_quality="stable",
+        account_label="Test",
+        account_data={"email": "test@example.com"},
+    )
+    integration_state = IntegrationState(last_ingest_status="ok")
+    runtime = SimpleNamespace(
+        hass=SimpleNamespace(),
+        integration_state=integration_state,
+        get_account_state=lambda _provider, _key: account,
+        get_provider_entity_picture=lambda _provider: "/local/codex.png",
+    )
+    entry = SimpleNamespace(entry_id="entry-1", title="AI Usage", data={})
+    integration_description = next(
+        item
+        for item in INTEGRATION_SENSOR_DESCRIPTIONS
+        if item.key == "last_ingest_status"
+    )
+    integration_entity = AIUsageIntegrationSensor(
+        entry, runtime, integration_description
+    )
+    assert integration_entity.native_value == "ok"
+
+    account_description = next(
+        item for item in _account_sensor_descriptions(account) if item.key == "account"
+    )
+    account_entity = AIUsageAccountSensor(entry, runtime, account, account_description)
+    assert account_entity.native_value == "test@example.com"
+    assert account_entity.entity_picture == "/local/codex.png"
+
+
+async def test_sensor_setup_registers_new_accounts_only_once() -> None:
+    """Initial and newly discovered accounts are added without duplicates."""
+    account = AccountState("codex", "acct-test", "stable", "Test")
+    callbacks = []
+    runtime = SimpleNamespace(
+        account_states=(account,),
+        async_register_account_sensor_callback=lambda callback: (
+            callbacks.append(callback) or (lambda: None)
+        ),
+    )
+    entry = SimpleNamespace(
+        entry_id="entry-1", title="AI Usage", data={}, async_on_unload=Mock()
+    )
+    hass = SimpleNamespace(data={DOMAIN: {entry.entry_id: runtime}})
+    add_entities = Mock()
+
+    await async_setup_entry(hass, entry, add_entities)
+    assert add_entities.call_count == INITIAL_ENTITY_BATCH_COUNT
+    callbacks[0](account)
+    assert add_entities.call_count == INITIAL_ENTITY_BATCH_COUNT
+
+    callbacks[0](AccountState("codex", "acct-new", "stable", "New"))
+    assert add_entities.call_count == NEW_ACCOUNT_ENTITY_BATCH_COUNT

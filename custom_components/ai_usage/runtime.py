@@ -76,9 +76,7 @@ class AIUsageRuntime:
             self.accounts[key] = account
 
         connected_account_ids = self._connected_codex_account_ids()
-        orphaned_account_ids = self._orphaned_codex_account_ids(
-            connected_account_ids
-        )
+        orphaned_account_ids = self._orphaned_codex_account_ids(connected_account_ids)
         if orphaned_account_ids:
             await self.async_remove_codex_accounts(orphaned_account_ids)
 
@@ -116,28 +114,42 @@ class AIUsageRuntime:
 
     def _registered_codex_account_ids(self) -> set[str]:
         """Find Codex account IDs left in entity or device registries."""
+        identifier_prefix = self._codex_account_identifier_prefix()
+        return self._registered_codex_entity_account_ids(
+            identifier_prefix
+        ) | self._registered_codex_device_account_ids(identifier_prefix)
+
+    def _registered_codex_entity_account_ids(self, identifier_prefix: str) -> set[str]:
+        """Return Codex account IDs represented by registered entities."""
         account_ids: set[str] = set()
-        unique_id_prefix = f"{self.entry.entry_id}:{PROVIDER_CODEX_ACCOUNT}:"
         entity_registry = er.async_get(self.hass)
         for entity in er.async_entries_for_config_entry(
             entity_registry, self.entry.entry_id
         ):
-            if entity.unique_id.startswith(unique_id_prefix):
-                account_id = entity.unique_id[len(unique_id_prefix) :].partition(":")[0]
-                if account_id:
-                    account_ids.add(account_id)
+            if not entity.unique_id.startswith(identifier_prefix):
+                continue
+            account_id = entity.unique_id[len(identifier_prefix) :].partition(":")[0]
+            if account_id:
+                account_ids.add(account_id)
+        return account_ids
 
-        identifier_prefix = f"{self.entry.entry_id}:{PROVIDER_CODEX_ACCOUNT}:"
+    def _registered_codex_device_account_ids(self, identifier_prefix: str) -> set[str]:
+        """Return Codex account IDs represented by registered devices."""
+        account_ids: set[str] = set()
         device_registry = dr.async_get(self.hass)
         for device in dr.async_entries_for_config_entry(
             device_registry, self.entry.entry_id
         ):
             for domain, identifier in device.identifiers:
-                if domain == DOMAIN and identifier.startswith(identifier_prefix):
-                    account_id = identifier[len(identifier_prefix) :]
-                    if account_id:
-                        account_ids.add(account_id)
+                if domain != DOMAIN or not identifier.startswith(identifier_prefix):
+                    continue
+                account_id = identifier[len(identifier_prefix) :]
+                if account_id:
+                    account_ids.add(account_id)
         return account_ids
+
+    def _codex_account_identifier_prefix(self) -> str:
+        return f"{self.entry.entry_id}:{PROVIDER_CODEX_ACCOUNT}:"
 
     async def async_remove_codex_accounts(self, account_ids: set[str]) -> None:
         """Remove Codex account state, stored metadata, entities, and devices."""
