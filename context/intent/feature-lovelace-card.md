@@ -20,6 +20,7 @@ without assembling the same presentation from separate dashboard elements.
 
 - [Project Intent](project-intent.md)
 - [Decision: Home Assistant frontend card delivery](../decisions/001-tech-stack.md)
+- [Decision: Lovelace JavaScript coverage](../decisions/004-lovelace-javascript-coverage.md)
 - [Pattern: Lovelace card and editor](../knowledge/patterns/lovelace-card.md)
 
 ## Status

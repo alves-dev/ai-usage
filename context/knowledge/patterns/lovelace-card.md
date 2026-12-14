@@ -39,6 +39,7 @@ customElements.define("ai-usage-windows-card", AIUsageWindowsCard);
 
 - [AI Usage Windows Dashboard Card](../../intent/feature-lovelace-card.md)
 - [Home Assistant integration architecture](../../decisions/001-tech-stack.md)
+- [Lovelace JavaScript coverage](../../decisions/004-lovelace-javascript-coverage.md)
 
 ## Status
 

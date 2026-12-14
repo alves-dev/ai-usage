@@ -10,6 +10,8 @@ __pycache__/
 .coverage.*
 coverage.xml
 htmlcov/
+coverage-js/
+node_modules/
 
 # Virtual environments
 .venv/

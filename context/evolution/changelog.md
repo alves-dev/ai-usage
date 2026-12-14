@@ -39,4 +39,7 @@
   escaping calls flagged by SonarQube.
 - Split registry account discovery into focused helpers, removed the remaining
   Sonar findings, and added focused provider and entity setup tests.
-- Local test coverage is now 86%; the full suite passes (114 tests).
+- Added Node tests and LCOV reporting for the Lovelace card, and configured the
+  Sonar workflow to import both JavaScript and Python coverage.
+- Local coverage is 87% for Python and 100% of JavaScript card lines; all 115
+  Python tests and the JavaScript tests pass.
