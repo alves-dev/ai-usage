@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
+## [Unreleased]
+
+### Added
+
+- Added the Codex Account Connection flow with OAuth + PKCE authentication.
+- Added direct periodic Codex usage collection inside Home Assistant.
+- Added dedicated `codex_account` devices and normalized usage-window entities.
+- Preserved the existing webhook collector and provider flow.
+
 ## [2026.8.1] - 2026-08-21
 
 ### Fixed
