@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">AI Usage collection paths</title>
+  <desc id="desc">Codex can connect directly to Home Assistant, while Codex, Ollama Cloud, and other collectors can send normalized data through a webhook. Both paths create Home Assistant sensors.</desc>
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#16304b" flood-opacity=".09"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 10 5 0 10z" fill="#1688d4"/></marker>
+    <style>
+      text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;fill:#1b2c40}
+      .title{font-size:30px;font-weight:700}.heading{font-size:21px;font-weight:700}.body{font-size:16px;fill:#53677d}.small{font-size:14px;fill:#53677d}.tag{font-size:13px;font-weight:700;letter-spacing:.5px}
+    </style>
+  </defs>
+  <rect width="1200" height="760" rx="24" fill="#f7fafe"/>
+  <text x="600" y="55" text-anchor="middle" class="title">Two ways to bring AI usage into Home Assistant</text>
+  <text x="600" y="84" text-anchor="middle" class="body">Connect a Codex account directly, or send normalized data from a collector.</text>
+
+  <rect x="36" y="120" width="1128" height="240" rx="22" fill="#fff" stroke="#ccefe5" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="60" y="140" width="182" height="30" rx="15" fill="#e5f8f1"/>
+  <text x="151" y="160" text-anchor="middle" class="tag" fill="#087d62">DIRECT CONNECTION</text>
+  <rect x="66" y="192" width="240" height="130" rx="18" fill="#f3fbf8" stroke="#bce9da"/>
+  <text x="186" y="235" text-anchor="middle" class="heading">Codex account</text>
+  <text x="186" y="263" text-anchor="middle" class="small">ChatGPT / Codex plan</text>
+  <text x="186" y="286" text-anchor="middle" class="small">usage and reset data</text>
+
+  <path d="M322 257h104" stroke="#1688d4" stroke-width="4" marker-end="url(#arrow)"/>
+  <rect x="444" y="192" width="300" height="130" rx="18" fill="#eef8ff" stroke="#bedff5"/>
+  <text x="594" y="229" text-anchor="middle" class="heading">AI Usage</text>
+  <text x="594" y="256" text-anchor="middle" class="small">Guided sign-in and secure token storage</text>
+  <text x="594" y="282" text-anchor="middle" class="small">Automatic usage refresh</text>
+  <path d="M760 257h104" stroke="#1688d4" stroke-width="4" marker-end="url(#arrow)"/>
+
+  <rect x="882" y="192" width="246" height="130" rx="18" fill="#fff" stroke="#d9e4ee"/>
+  <text x="1005" y="229" text-anchor="middle" class="heading">Home Assistant</text>
+  <text x="1005" y="258" text-anchor="middle" class="body">Codex account device</text>
+  <text x="1005" y="283" text-anchor="middle" class="small">windows · resets · status</text>
+
+  <rect x="36" y="390" width="1128" height="240" rx="22" fill="#fff" stroke="#cde5f8" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="60" y="410" width="182" height="30" rx="15" fill="#eaf5fe"/>
+  <text x="151" y="430" text-anchor="middle" class="tag" fill="#096cae">WEBHOOK COLLECTORS</text>
+  <rect x="66" y="462" width="240" height="130" rx="18" fill="#f7fbff" stroke="#cfe5f5"/>
+  <text x="186" y="500" text-anchor="middle" class="heading">External sources</text>
+  <text x="186" y="529" text-anchor="middle" class="body">Browser extension · scripts</text>
+  <text x="186" y="554" text-anchor="middle" class="small">Codex · Ollama Cloud · others</text>
+
+  <path d="M322 527h104" stroke="#1688d4" stroke-width="4" marker-end="url(#arrow)"/>
+  <rect x="444" y="462" width="300" height="130" rx="18" fill="#eef8ff" stroke="#bedff5"/>
+  <text x="594" y="500" text-anchor="middle" class="heading">Home Assistant webhook</text>
+  <text x="594" y="529" text-anchor="middle" class="body">Receives and validates</text>
+  <text x="594" y="554" text-anchor="middle" class="body">the shared payload contract</text>
+  <path d="M760 527h104" stroke="#1688d4" stroke-width="4" marker-end="url(#arrow)"/>
+
+  <rect x="882" y="462" width="246" height="130" rx="18" fill="#fff" stroke="#d9e4ee"/>
+  <text x="1005" y="499" text-anchor="middle" class="heading">Home Assistant</text>
+  <text x="1005" y="528" text-anchor="middle" class="body">Account devices</text>
+  <text x="1005" y="553" text-anchor="middle" class="small">windows · status · history</text>
+
+  <rect x="36" y="664" width="1128" height="56" rx="16" fill="#eaf2fb"/>
+  <text x="600" y="698" text-anchor="middle" class="body">Both paths create Home Assistant entities for dashboards, automations, and history. Webhook collection remains available alongside direct Codex connection.</text>
+</svg>

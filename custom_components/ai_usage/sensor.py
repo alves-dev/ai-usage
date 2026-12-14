@@ -39,6 +39,16 @@ from .models import AccountState, IntegrationState
 from .providers.base import parse_datetime
 from .runtime import AIUsageRuntime
 
+ICON_AVAILABLE = "mdi:gauge-empty"
+ICON_RESET_AT = "mdi:calendar-clock"
+
+
+def _last_error_code(state: AccountState) -> str | None:
+    """Return the last error code or the successful-sample marker."""
+    if state.error is not None:
+        return state.error.code
+    return "none" if state.has_sample else None
+
 
 @dataclass(frozen=True, kw_only=True)
 class AIUsageIntegrationSensorDescription(SensorEntityDescription):
@@ -187,11 +197,7 @@ COMMON_ACCOUNT_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] 
         icon="mdi:alert-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
-        value_fn=lambda state: (
-            state.error.code
-            if state.error is not None
-            else ("none" if state.has_sample else None)
-        ),
+        value_fn=_last_error_code,
         attributes_fn=lambda state: _drop_none(
             {
                 "message": state.error.message if state.error is not None else None,
@@ -269,7 +275,7 @@ CODEX_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
     AIUsageAccountSensorDescription(
         key="five_hour_usage_available_percent",
         name="5-hour limit available",
-        icon="mdi:gauge-empty",
+        icon=ICON_AVAILABLE,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
@@ -288,7 +294,7 @@ CODEX_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
     AIUsageAccountSensorDescription(
         key="five_hour_usage_reset_at",
         name="5-hour limit reset at",
-        icon="mdi:calendar-clock",
+        icon=ICON_RESET_AT,
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda state: _codex_window_datetime(
             state,
@@ -352,7 +358,7 @@ CODEX_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
     AIUsageAccountSensorDescription(
         key="weekly_usage_available_percent",
         name="Weekly limit available",
-        icon="mdi:gauge-empty",
+        icon=ICON_AVAILABLE,
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
@@ -458,7 +464,7 @@ OLLAMA_CLOUD_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = 
     AIUsageAccountSensorDescription(
         key="session_usage_reset_at",
         name="Session usage reset at",
-        icon="mdi:calendar-clock",
+        icon=ICON_RESET_AT,
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda state: _ollama_usage_datetime(
             state,
@@ -532,9 +538,44 @@ OLLAMA_CLOUD_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = 
     ),
 )
 
+
+def _codex_available_reset_count(state: AccountState) -> int | None:
+    """Return the number of available banked Codex usage resets."""
+    resets = _codex_usage_limit_resets(state)
+    count = resets.get("available_count")
+    return count if isinstance(count, int) and not isinstance(count, bool) else None
+
+
+def _codex_available_reset_attributes(state: AccountState) -> dict[str, Any]:
+    """Expose the details of available banked Codex resets."""
+    return {"available": _codex_usage_limit_resets(state).get("available", [])}
+
+
+def _codex_usage_limit_resets(state: AccountState) -> dict[str, Any]:
+    """Return the Codex reset extension data from account usage."""
+    provider_data = state.usage_data.get("provider_data", {})
+    if not isinstance(provider_data, dict):
+        return {}
+    codex_data = provider_data.get("codex", {})
+    if not isinstance(codex_data, dict):
+        return {}
+    resets = codex_data.get("usage_limit_resets", {})
+    return resets if isinstance(resets, dict) else {}
+
+
+CODEX_ACCOUNT_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
+    AIUsageAccountSensorDescription(
+        key="usage_limit_resets_available",
+        name="Usage limit resets",
+        icon="mdi:backup-restore",
+        suggested_display_precision=0,
+        value_fn=_codex_available_reset_count,
+        attributes_fn=_codex_available_reset_attributes,
+    ),
+)
+
 PROVIDER_SENSOR_DESCRIPTIONS = {
-    "codex": CODEX_SENSOR_DESCRIPTIONS,
-    "ollama_cloud": OLLAMA_CLOUD_SENSOR_DESCRIPTIONS,
+    "codex_account": CODEX_ACCOUNT_SENSOR_DESCRIPTIONS,
 }
 
 
@@ -736,10 +777,15 @@ def _account_sensor_descriptions(
     account: AccountState,
 ) -> tuple[AIUsageAccountSensorDescription, ...]:
     """Return common and dynamically generated window sensors."""
-    return COMMON_ACCOUNT_SENSOR_DESCRIPTIONS + tuple(
-        description
-        for window in _windows(account)
-        for description in _window_sensor_descriptions(window)
+    provider_descriptions = PROVIDER_SENSOR_DESCRIPTIONS.get(account.provider, ())
+    return (
+        COMMON_ACCOUNT_SENSOR_DESCRIPTIONS
+        + provider_descriptions
+        + tuple(
+            description
+            for window in _windows(account)
+            for description in _window_sensor_descriptions(window)
+        )
     )
 
 
@@ -769,7 +815,7 @@ def _window_sensor_descriptions(
         AIUsageAccountSensorDescription(
             key=f"{prefix}_available_percent",
             name=f"{label} available",
-            icon="mdi:gauge-empty",
+            icon=ICON_AVAILABLE,
             native_unit_of_measurement=PERCENTAGE,
             state_class=SensorStateClass.MEASUREMENT,
             suggested_display_precision=1,
@@ -787,7 +833,7 @@ def _window_sensor_descriptions(
         AIUsageAccountSensorDescription(
             key=f"{prefix}_reset_at",
             name=f"{label} reset at",
-            icon="mdi:calendar-clock",
+            icon=ICON_RESET_AT,
             device_class=SensorDeviceClass.TIMESTAMP,
             value_fn=lambda state, window_id=window_id: _window_datetime(
                 state, window_id
@@ -866,6 +912,7 @@ def _account_attributes(state: AccountState) -> dict[str, Any]:
         "username": _mapping_str(state.account_data, "username"),
         "email": _mapping_str(state.account_data, "email"),
         "plan_type": _mapping_str(state.plan_data, "type"),
+        "collection_method": state.source,
     }
 
 

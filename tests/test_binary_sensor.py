@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 
@@ -17,6 +17,7 @@ from custom_components.ai_usage.binary_sensor import (
     _account_device_info,
     _integration_device_info,
     _restore_binary_value,
+    async_setup_entry,
 )
 from custom_components.ai_usage.const import DOMAIN, INGEST_STATUS_OK
 from custom_components.ai_usage.models import (
@@ -24,6 +25,9 @@ from custom_components.ai_usage.models import (
     IntegrationState,
     ProviderMetadata,
 )
+
+INITIAL_ENTITY_BATCH_COUNT = 2
+NEW_ACCOUNT_ENTITY_BATCH_COUNT = 3
 
 
 def _entry() -> SimpleNamespace:
@@ -117,3 +121,29 @@ def test_restore_binary_value() -> None:
     assert _restore_binary_value(STATE_OFF) is False
     assert _restore_binary_value(STATE_UNKNOWN) is None
     assert _restore_binary_value(STATE_UNAVAILABLE) is None
+
+
+async def test_binary_sensor_setup_registers_new_accounts_only_once() -> None:
+    """Initial and newly discovered accounts are added without duplicates."""
+    account = AccountState("codex", "acct-test", "stable", "Test")
+    callbacks = []
+    runtime = SimpleNamespace(
+        account_states=(account,),
+        hass=SimpleNamespace(),
+        async_register_account_binary_sensor_callback=lambda callback: (
+            callbacks.append(callback) or (lambda: None)
+        ),
+    )
+    entry = SimpleNamespace(
+        entry_id="entry-1", title="AI Usage", data={}, async_on_unload=Mock()
+    )
+    hass = SimpleNamespace(data={DOMAIN: {entry.entry_id: runtime}})
+    add_entities = Mock()
+
+    await async_setup_entry(hass, entry, add_entities)
+    assert add_entities.call_count == INITIAL_ENTITY_BATCH_COUNT
+    callbacks[0](account)
+    assert add_entities.call_count == INITIAL_ENTITY_BATCH_COUNT
+
+    callbacks[0](AccountState("codex", "acct-new", "stable", "New"))
+    assert add_entities.call_count == NEW_ACCOUNT_ENTITY_BATCH_COUNT

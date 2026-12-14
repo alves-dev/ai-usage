@@ -47,8 +47,8 @@ def main() -> None:
     )
     replace_once(
         ROOT / "README.md",
-        r'(alt="Version" src="https://img\.shields\.io/badge/Version-)[^?]+',
-        rf'\g<1>{version}',
+        r"(?m)(!\[Version\]\(https://img\.shields\.io/badge/Version-)[^-\n]+",
+        rf"\g<1>{version}",
     )
 
 
