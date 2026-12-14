@@ -1,5 +1,51 @@
 # Repository Guidelines
 
+## Context Mesh
+
+Before changing behavior, load `context/.context-mesh-framework.md`,
+`context/intent/project-intent.md`, and the relevant feature, decision, and
+pattern records. For proposed changes, follow Plan, Approve, Execute: document
+the intent and relevant decision before implementation, and obtain approval
+where the project workflow requires it. Existing implementation documentation
+is retrospective and does not require approval.
+
+After changes, update relevant intent, decisions, patterns, and
+`context/evolution/changelog.md`. Keep features limited to What and Why plus
+functional acceptance criteria; put technical choices in decisions and code
+examples in patterns. Maintain reciprocal relative links where applicable.
+
+## Setup Commands
+
+- Install: `uv sync`
+- Lint: `uv run ruff check .`
+- Test: `uv run pytest`
+- Coverage: `uv run pytest --cov=custom_components/ai_usage --cov-report=term-missing`
+- Format: `uv run ruff format .`
+- Compatibility validation: `scripts/validate-homeassistant-version.sh`
+- Local Home Assistant: `dev/start-ha.sh`, `dev/deploy-to-ha.sh`,
+  `dev/stop-ha.sh` (see `docs/local-home-assistant.md`)
+
+## Code Style
+
+- Python 3.14, Ruff, 88-character lines, explicit type hints, and postponed
+  annotations.
+- Use `snake_case` for Python names and stable lowercase provider identifiers.
+- Follow patterns from `context/knowledge/patterns/`.
+
+## Context Files to Load
+
+- `context/intent/project-intent.md` (always)
+- Relevant `context/intent/feature-*.md`
+- Relevant `context/decisions/*.md`
+- Relevant `context/knowledge/patterns/*.md`
+
+## Definition of Done
+
+- [ ] Existing decisions and patterns are followed; new decisions precede
+  implementation when a meaningful technical choice is needed.
+- [ ] Required tests and checks pass (see repository guidelines below).
+- [ ] Context and `context/evolution/changelog.md` reflect user-visible changes.
+
 ## Project Structure & Module Organization
 
 This repository contains a Home Assistant custom integration for AI usage telemetry.
