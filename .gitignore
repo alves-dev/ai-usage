@@ -22,5 +22,6 @@ env/
 # Local environment files
 .env
 .env.*
+*.log
 
 TODO.md

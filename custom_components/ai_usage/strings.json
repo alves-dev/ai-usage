@@ -4,55 +4,80 @@
     "step": {
       "user": {
         "title": "AI Usage webhook",
-        "description": "Configure the endpoint ID used by /api/webhook/{webhook_id}. Keep this value hard to guess.",
+        "description": "Configure the endpoint ID used by the webhook. Keep this value hard to guess.",
         "data": {
           "webhook_id": "Webhook endpoint ID"
         },
         "data_description": {
-          "webhook_id": "Use letters, numbers, underscores, or hyphens. The final path is /api/webhook/{webhook_id}."
+          "webhook_id": "Use letters, numbers, underscores, or hyphens. The request path uses /api/webhook/<your_id>."
         }
       },
-      "reconfigure": {
-        "title": "Reconfigure AI Usage webhook",
-        "description": "Update the endpoint ID used by /api/webhook/{webhook_id}.",
-        "data": {
-          "webhook_id": "Webhook endpoint ID"
-        },
-        "data_description": {
-          "webhook_id": "Use letters, numbers, underscores, or hyphens. The integration reloads after this value changes."
-        }
+      "reconfigure_webhook": {
+        "title": "Change AI Usage webhook",
+        "description": "Update the configured webhook endpoint ID.",
+        "data": { "webhook_id": "Webhook endpoint ID" },
+        "data_description": { "webhook_id": "Use letters, numbers, underscores, or hyphens." }
       }
     },
     "error": {
       "invalid_webhook_id": "Use 8 to 128 characters containing only letters, numbers, underscores, or hyphens."
     },
     "abort": {
-      "already_configured": "AI Usage is already configured.",
-      "codex_connection_failed": "The Codex account could not be connected or its usage could not be read.",
-      "codex_account_unidentified": "The Codex response did not contain a stable account identifier."
+      "already_configured": "AI Usage is already configured."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "AI Usage connections",
-        "description": "Manage accounts collected directly by Home Assistant.",
-        "data": {
-          "action": "Action"
+  "config_subentries": {
+    "connect_codex": {
+      "entry_type": "Codex account connection",
+      "initiate_flow": { "user": "Connect Codex account" },
+      "step": {
+        "codex_auth": {
+          "title": "Connect Codex account",
+          "description": "**Step 1:** Open [Sign in to Codex]({authorize_url}) and finish signing in.\n\n**Step 2:** The browser will return to `http://127.0.0.1:1455/auth/callback`. It may show a connection error; this is expected because Home Assistant runs separately.\n\n**Step 3:** Copy the entire URL from the browser address bar, return to this Home Assistant form, and paste it below. The URL contains a temporary authorization code. Do not send it to anyone.\n\n**Step 4:** Submit the form. Home Assistant will exchange the code and read your current Codex usage.",
+          "data": { "callback_url": "Full callback URL from the browser address bar" },
+          "data_description": { "callback_url": "Paste the complete http://127.0.0.1:1455/auth/callback?... URL." }
         }
       },
-      "codex_auth": {
-        "title": "Connect Codex account",
-        "description": "Sign in with the ChatGPT subscription that owns the Codex usage limits."
+      "error": {
+        "invalid_codex_callback": "Paste the full local callback URL from the browser address bar, including its code and state parameters.",
+        "invalid_codex_state": "This callback belongs to another or expired sign-in attempt. Start the connection again."
       },
-      "codex_creation": {
-        "title": "Validating Codex account",
-        "description": "Home Assistant is validating the account and reading its current usage."
+      "abort": {
+        "codex_connection_failed": "The Codex account could not be connected or its usage could not be read.",
+        "codex_account_unidentified": "The Codex response did not contain a stable account identifier.",
+        "codex_account_connected": "The Codex account was connected."
       }
     },
-    "abort": {
-      "codex_connection_failed": "The Codex account could not be connected or its usage could not be read.",
-      "codex_account_unidentified": "The Codex response did not contain a stable account identifier."
+    "remove_codex": {
+      "entry_type": "Codex account removal",
+      "initiate_flow": { "user": "Remove connected Codex accounts" },
+      "step": {
+        "user": {
+          "title": "Remove Codex accounts",
+          "description": "Select the connected accounts to remove.",
+          "data": { "account_ids": "Accounts" }
+        }
+      },
+      "abort": {
+        "no_codex_accounts": "There are no connected Codex accounts to remove.",
+        "codex_accounts_removed": "The selected Codex accounts were removed."
+      }
+    },
+    "webhook": {
+      "entry_type": "Webhook endpoint",
+      "initiate_flow": { "user": "Change webhook ID" },
+      "step": {
+        "user": {
+          "title": "Change AI Usage webhook",
+          "description": "Update the configured webhook endpoint ID.",
+          "data": { "webhook_id": "Webhook endpoint ID" },
+          "data_description": { "webhook_id": "Use 8 to 128 characters containing only letters, numbers, underscores, or hyphens." }
+        }
+      },
+      "error": {
+        "invalid_webhook_id": "Use 8 to 128 characters containing only letters, numbers, underscores, or hyphens."
+      },
+      "abort": { "webhook_updated": "The webhook ID was updated." }
     }
   }
 }

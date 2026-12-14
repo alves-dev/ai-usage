@@ -7,7 +7,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 
-def normalize_codex_usage(payload: Mapping[str, Any]) -> dict[str, Any]:
+def normalize_codex_usage(
+    payload: Mapping[str, Any],
+    reset_credits: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Convert current Codex rate-limit data into AI Usage windows."""
     rate_limit = payload.get("rate_limit")
     windows = _windows_from_limit(rate_limit) if isinstance(rate_limit, Mapping) else []
@@ -27,11 +30,53 @@ def normalize_codex_usage(payload: Mapping[str, Any]) -> dict[str, Any]:
             )
         )
 
+    reset_data = reset_credits or payload.get("rate_limit_reset_credits")
     return {
         "plan": {"type": _string_or_unknown(payload.get("plan_type"))},
         "windows": windows,
         "credits": _credits(payload.get("credits")),
+        "provider_data": {
+            "codex": {
+                "usage_limit_resets": _usage_limit_resets(reset_data),
+            }
+        },
     }
+
+
+def _usage_limit_resets(value: object) -> dict[str, Any]:
+    """Normalize Codex's provider-specific banked reset data."""
+    if not isinstance(value, Mapping):
+        return {"available_count": None, "available": []}
+
+    raw_count = value.get("available_count")
+    available_count = (
+        int(raw_count)
+        if isinstance(raw_count, int) and not isinstance(raw_count, bool)
+        else None
+    )
+    credits = value.get("credits")
+    available = []
+    if isinstance(credits, list):
+        for item in credits:
+            if not isinstance(item, Mapping) or item.get("status") != "available":
+                continue
+            available.append(
+                {
+                    key: item[key]
+                    for key in (
+                        "reset_type",
+                        "title",
+                        "description",
+                        "granted_at",
+                        "expires_at",
+                    )
+                    if isinstance(item.get(key), str)
+                }
+            )
+
+    if available_count is None:
+        available_count = len(available)
+    return {"available_count": available_count, "available": available}
 
 
 def _windows_from_limit(
@@ -40,10 +85,7 @@ def _windows_from_limit(
     prefix: str = "",
 ) -> list[dict[str, Any]]:
     windows: list[dict[str, Any]] = []
-    for key, label in (
-        ("primary_window", "Primary"),
-        ("secondary_window", "Secondary"),
-    ):
+    for key in ("primary_window", "secondary_window"):
         window = details.get(key)
         if not isinstance(window, Mapping):
             continue
@@ -52,11 +94,12 @@ def _windows_from_limit(
         reset_at = _timestamp(window.get("reset_at"))
         if duration is None or used is None or reset_at is None:
             continue
-        technical_id = _slug("_".join(part for part in (prefix, key) if part))
+        window_name = _window_name(duration)
+        technical_id = _slug("_".join(part for part in (prefix, window_name) if part))
         windows.append(
             {
                 "id": technical_id,
-                "label": f"{prefix} {label}".strip(),
+                "label": f"{prefix} {window_name.replace('_', ' ').title()}".strip(),
                 "duration_seconds": int(duration),
                 "used_percent": used,
                 "reset_at": reset_at,
@@ -65,6 +108,15 @@ def _windows_from_limit(
             }
         )
     return windows
+
+
+def _window_name(duration_seconds: int | float) -> str:
+    """Classify a Codex rate window by duration, independent of API position."""
+    if duration_seconds <= 6 * 60 * 60:
+        return "five_hour_window"
+    if duration_seconds >= 24 * 60 * 60:
+        return "weekly_window"
+    return "window"
 
 
 def _credits(value: object) -> dict[str, Any] | None:

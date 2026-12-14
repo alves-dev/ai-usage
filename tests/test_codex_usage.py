@@ -18,19 +18,19 @@ _SPEC.loader.exec_module(_CODEX_USAGE)
 normalize_codex_usage = _CODEX_USAGE.normalize_codex_usage
 
 
-def test_normalize_codex_usage_maps_primary_secondary_and_additional_windows():
+def test_normalize_codex_usage_maps_windows_by_duration():
     payload = {
         "plan_type": "pro",
         "rate_limit": {
             "primary_window": {
                 "used_percent": 25,
-                "limit_window_seconds": 18000,
+                "limit_window_seconds": 604800,
                 "reset_at": 1_800_000_000,
                 "limit_reached": False,
             },
             "secondary_window": {
                 "used_percent": 50,
-                "limit_window_seconds": 604800,
+                "limit_window_seconds": 18000,
                 "reset_at": 1_800_600_000,
                 "limit_reached": False,
             },
@@ -55,9 +55,9 @@ def test_normalize_codex_usage_maps_primary_secondary_and_additional_windows():
 
     assert result["plan"]["type"] == "pro"
     assert [window["id"] for window in result["windows"]] == [
-        "primary_window",
-        "secondary_window",
-        "spark_primary_window",
+        "weekly_window",
+        "five_hour_window",
+        "spark_weekly_window",
     ]
     assert result["windows"][0]["used_percent"] == 25  # noqa: PLR2004
 
@@ -66,3 +66,37 @@ def test_normalize_codex_usage_ignores_missing_windows():
     result = normalize_codex_usage({"rate_limit": {"primary_window": None}})
 
     assert result["windows"] == []
+
+
+def test_normalize_codex_usage_preserves_available_reset_details():
+    payload = {
+        "rate_limit_reset_credits": {
+            "available_count": 1,
+            "credits": [
+                {
+                    "status": "available",
+                    "reset_type": "codex_rate_limits",
+                    "title": "Full reset (Weekly + 5 hr)",
+                    "description": "Ready to redeem",
+                    "granted_at": "2026-06-17T00:00:00Z",
+                    "expires_at": "2026-07-17T00:00:00Z",
+                    "id": "private-credit-id",
+                },
+                {"status": "used", "title": "Previously used reset"},
+            ],
+        }
+    }
+
+    result = normalize_codex_usage(payload)
+
+    reset_data = result["provider_data"]["codex"]["usage_limit_resets"]
+    assert reset_data["available_count"] == 1
+    assert reset_data["available"] == [
+        {
+            "reset_type": "codex_rate_limits",
+            "title": "Full reset (Weekly + 5 hr)",
+            "description": "Ready to redeem",
+            "granted_at": "2026-06-17T00:00:00Z",
+            "expires_at": "2026-07-17T00:00:00Z",
+        }
+    ]

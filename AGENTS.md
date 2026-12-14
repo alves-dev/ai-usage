@@ -21,6 +21,11 @@ when applicable.
 
 ## Build, Test, and Development Commands
 
+The shared Docker Home Assistant instance is controlled by `dev/start-ha.sh`
+and `dev/stop-ha.sh`. Use `dev/deploy-to-ha.sh` to deploy this integration to
+that instance when local testing is needed. See `docs/local-home-assistant.md`
+for the shared environment reference. Agents may invoke these helpers as needed.
+
 - `uv sync` installs the pinned runtime and development dependencies.
 - `uv run pytest` runs the full test suite configured by `pyproject.toml`.
 - `uv run pytest tests/test_validation.py` runs one focused test module.

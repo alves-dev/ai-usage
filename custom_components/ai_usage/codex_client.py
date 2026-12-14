@@ -19,6 +19,9 @@ from .codex_auth import CodexAuth, CodexAuthError
 CODEX_AUTH_URL = "https://auth.openai.com/oauth/authorize"
 CODEX_TOKEN_URL = "https://auth.openai.com/oauth/token"
 CODEX_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage"
+CODEX_RATE_LIMIT_RESET_CREDITS_URL = (
+    "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits"
+)
 CODEX_CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann"
 CODEX_REDIRECT_URI = "http://127.0.0.1:1455/auth/callback"
 
@@ -63,9 +66,10 @@ class CodexOAuthState:
             ),
             "code_challenge": self.code_challenge,
             "code_challenge_method": "S256",
+            "id_token_add_organizations": "true",
             "state": self.state,
             "codex_cli_simplified_flow": "true",
-            "originator": "ai-usage",
+            "originator": "codex_cli_rs",
         }
         return f"{CODEX_AUTH_URL}?{urlencode(params)}"
 
@@ -158,6 +162,32 @@ class CodexClient:
             raise CodexApiError("Codex usage response must be an object")
         return body
 
+    async def fetch_rate_limit_reset_credits(self, auth: CodexAuth) -> dict[str, Any]:
+        """Fetch the available banked usage limit resets for a Codex account."""
+        headers = {
+            "Authorization": f"Bearer {auth.access_token}",
+            "Accept": "application/json",
+            "User-Agent": "ai-usage-home-assistant",
+        }
+        if auth.account_id:
+            headers["chatgpt-account-id"] = auth.account_id
+
+        async with self._session.get(
+            CODEX_RATE_LIMIT_RESET_CREDITS_URL,
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=30),
+        ) as response:
+            body = await _read_json(response)
+            if response.status >= HTTPStatus.BAD_REQUEST:
+                raise CodexApiError(
+                    "Codex rate limit reset credits request failed",
+                    status=response.status,
+                )
+
+        if not isinstance(body, dict):
+            raise CodexApiError("Codex reset credits response must be an object")
+        return body
+
 
 async def _read_json(response: aiohttp.ClientResponse) -> object:
     try:
@@ -177,11 +207,14 @@ def _account_id_from_id_token(value: object) -> str | None:
         claims = json.loads(base64.urlsafe_b64decode(encoded).decode())
     except ValueError, UnicodeError, json.JSONDecodeError:
         return None
-    return (
-        _optional_string(claims, "chatgpt_account_id")
-        if isinstance(claims, dict)
-        else None
-    )
+    if not isinstance(claims, dict):
+        return None
+    auth_claims = claims.get("https://api.openai.com/auth")
+    if isinstance(auth_claims, Mapping):
+        account_id = _optional_string(auth_claims, "chatgpt_account_id")
+        if account_id:
+            return account_id
+    return _optional_string(claims, "chatgpt_account_id")
 
 
 def _required_token(data: Mapping[str, object], key: str) -> str:

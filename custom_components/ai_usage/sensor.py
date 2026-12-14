@@ -532,9 +532,44 @@ OLLAMA_CLOUD_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = 
     ),
 )
 
+
+def _codex_available_reset_count(state: AccountState) -> int | None:
+    """Return the number of available banked Codex usage resets."""
+    resets = _codex_usage_limit_resets(state)
+    count = resets.get("available_count")
+    return count if isinstance(count, int) and not isinstance(count, bool) else None
+
+
+def _codex_available_reset_attributes(state: AccountState) -> dict[str, Any]:
+    """Expose the details of available banked Codex resets."""
+    return {"available": _codex_usage_limit_resets(state).get("available", [])}
+
+
+def _codex_usage_limit_resets(state: AccountState) -> dict[str, Any]:
+    """Return the Codex reset extension data from account usage."""
+    provider_data = state.usage_data.get("provider_data", {})
+    if not isinstance(provider_data, dict):
+        return {}
+    codex_data = provider_data.get("codex", {})
+    if not isinstance(codex_data, dict):
+        return {}
+    resets = codex_data.get("usage_limit_resets", {})
+    return resets if isinstance(resets, dict) else {}
+
+
+CODEX_ACCOUNT_SENSOR_DESCRIPTIONS: tuple[AIUsageAccountSensorDescription, ...] = (
+    AIUsageAccountSensorDescription(
+        key="usage_limit_resets_available",
+        name="Usage limit resets",
+        icon="mdi:backup-restore",
+        suggested_display_precision=0,
+        value_fn=_codex_available_reset_count,
+        attributes_fn=_codex_available_reset_attributes,
+    ),
+)
+
 PROVIDER_SENSOR_DESCRIPTIONS = {
-    "codex": CODEX_SENSOR_DESCRIPTIONS,
-    "ollama_cloud": OLLAMA_CLOUD_SENSOR_DESCRIPTIONS,
+    "codex_account": CODEX_ACCOUNT_SENSOR_DESCRIPTIONS,
 }
 
 
@@ -736,10 +771,15 @@ def _account_sensor_descriptions(
     account: AccountState,
 ) -> tuple[AIUsageAccountSensorDescription, ...]:
     """Return common and dynamically generated window sensors."""
-    return COMMON_ACCOUNT_SENSOR_DESCRIPTIONS + tuple(
-        description
-        for window in _windows(account)
-        for description in _window_sensor_descriptions(window)
+    provider_descriptions = PROVIDER_SENSOR_DESCRIPTIONS.get(account.provider, ())
+    return (
+        COMMON_ACCOUNT_SENSOR_DESCRIPTIONS
+        + provider_descriptions
+        + tuple(
+            description
+            for window in _windows(account)
+            for description in _window_sensor_descriptions(window)
+        )
     )
 
 

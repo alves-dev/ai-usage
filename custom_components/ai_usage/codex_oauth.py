@@ -13,7 +13,12 @@ from homeassistant.helpers.config_entry_oauth2_flow import (
     LocalOAuth2ImplementationWithPkce,
 )
 
-from .codex_client import CODEX_AUTH_URL, CODEX_CLIENT_ID, CODEX_TOKEN_URL
+from .codex_client import (
+    CODEX_AUTH_URL,
+    CODEX_CLIENT_ID,
+    CODEX_REDIRECT_URI,
+    CODEX_TOKEN_URL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +42,11 @@ class CodexOAuthImplementation(LocalOAuth2ImplementationWithPkce):
         return "Codex Account Connection"
 
     @property
+    def redirect_uri(self) -> str:
+        """Use the loopback callback registered for the Codex OAuth client."""
+        return CODEX_REDIRECT_URI
+
+    @property
     def extra_authorize_data(self) -> dict[str, Any]:
         """Return Codex-specific authorization parameters."""
         return {
@@ -45,8 +55,9 @@ class CodexOAuthImplementation(LocalOAuth2ImplementationWithPkce):
                 "openid profile email offline_access "
                 "api.connectors.read api.connectors.invoke"
             ),
+            "id_token_add_organizations": "true",
             "codex_cli_simplified_flow": "true",
-            "originator": "ai-usage",
+            "originator": "codex_cli_rs",
         }
 
     async def async_resolve_external_data(self, external_data: Any) -> dict:
@@ -73,7 +84,12 @@ def _normalize_token(token: dict[str, Any]) -> dict[str, Any]:
     normalized["expires_at"] = time.time() + expires_in
 
     claims = _id_token_claims(normalized.get("id_token"))
-    account_id = claims.get("chatgpt_account_id")
+    auth_claims = claims.get("https://api.openai.com/auth")
+    account_id = (
+        auth_claims.get("chatgpt_account_id")
+        if isinstance(auth_claims, dict)
+        else claims.get("chatgpt_account_id")
+    )
     if isinstance(account_id, str) and account_id:
         normalized["account_id"] = account_id
     email = claims.get("email")

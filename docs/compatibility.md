@@ -4,6 +4,7 @@ The table below describes the compatibility between the integration versions and
 
 | Integration Version | HA Version  Supported      | HA Version Not Supported |
 |---------------------|----------------------------|--------------------------|
+| `2026.12.0`         | `2026.4` `2026.6`          | ---                      |
 | `2026.8.1`          | `2026.8`                   | ---                      |
 | `2026.8.0`          | `2026.8`                   | ---                      |
 | `0.0.3`             | `2026.7`                   | ---                      |
@@ -17,3 +18,7 @@ Run the version-specific validation script before updating this matrix:
 ```bash
 scripts/validate-homeassistant-version.sh 2026.x.x
 ```
+
+The minimum declared Home Assistant version in `hacs.json` is `2026.4.0`.
+The table records tested version combinations. Verify newer combinations with
+the version-specific validation script.

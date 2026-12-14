@@ -91,6 +91,44 @@ def test_new_window_is_supported_without_provider_code(
     assert "window_daily_available_percent" in keys
 
 
+def test_codex_account_has_usage_limit_resets_sensor() -> None:
+    """The direct Codex account exposes available banked resets as a sensor."""
+    state = AccountState(
+        provider="codex_account",
+        account_key="acct-test",
+        account_key_quality="stable",
+        account_label="Test",
+        status="ok",
+        usage_data={
+            "provider_data": {
+                "codex": {
+                    "usage_limit_resets": {
+                        "available_count": 1,
+                        "available": [
+                            {
+                                "title": "Full reset (Weekly + 5 hr)",
+                                "expires_at": "2026-12-26T05:46:00Z",
+                            }
+                        ],
+                    }
+                }
+            }
+        },
+        last_received_at=datetime.now(UTC),
+    )
+
+    description = next(
+        item
+        for item in _account_sensor_descriptions(state)
+        if item.key == "usage_limit_resets_available"
+    )
+
+    assert description.value_fn(state) == 1
+    assert description.attributes_fn(state)["available"][0]["title"] == (
+        "Full reset (Weekly + 5 hr)"
+    )
+
+
 def test_low_level_diagnostic_sensors_are_disabled_by_default() -> None:
     """Low-level account diagnostics do not clutter new installs."""
     disabled = {

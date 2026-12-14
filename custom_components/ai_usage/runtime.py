@@ -11,6 +11,8 @@ from typing import Any
 from aiohttp.web import Request, Response, json_response
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
@@ -19,6 +21,7 @@ from .codex_auth import CodexAuth
 from .codex_client import CodexApiError, CodexClient
 from .codex_usage import normalize_codex_usage
 from .const import (
+    DOMAIN,
     EVENT_WEBHOOK_RECEIVED,
     INGEST_STATUS_INVALID_JSON,
     INGEST_STATUS_OK,
@@ -72,6 +75,23 @@ class AIUsageRuntime:
             key = (account.provider, account.account_key)
             self.accounts[key] = account
 
+        connected_account_ids = {
+            str(record["account_id"])
+            for record in getattr(self.entry, "options", {}).get("codex_accounts", [])
+            if isinstance(record, dict) and record.get("account_id")
+        }
+        orphaned_account_ids = {
+            account.account_key
+            for account in self.account_states
+            if account.provider == PROVIDER_CODEX_ACCOUNT
+            and account.account_key not in connected_account_ids
+        }
+        orphaned_account_ids.update(
+            self._registered_codex_account_ids() - connected_account_ids
+        )
+        if orphaned_account_ids:
+            await self.async_remove_codex_accounts(orphaned_account_ids)
+
         self._update_known_account_counts()
         self._setup_codex_accounts()
 
@@ -82,6 +102,77 @@ class AIUsageRuntime:
         self._codex_unsubscribers.clear()
         self._account_sensor_callbacks.clear()
         self._account_binary_sensor_callbacks.clear()
+
+    def _registered_codex_account_ids(self) -> set[str]:
+        """Find Codex account IDs left in entity or device registries."""
+        account_ids: set[str] = set()
+        unique_id_prefix = f"{self.entry.entry_id}:{PROVIDER_CODEX_ACCOUNT}:"
+        entity_registry = er.async_get(self.hass)
+        for entity in er.async_entries_for_config_entry(
+            entity_registry, self.entry.entry_id
+        ):
+            if entity.unique_id.startswith(unique_id_prefix):
+                account_id = entity.unique_id[len(unique_id_prefix) :].partition(":")[0]
+                if account_id:
+                    account_ids.add(account_id)
+
+        identifier_prefix = f"{self.entry.entry_id}:{PROVIDER_CODEX_ACCOUNT}:"
+        device_registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(
+            device_registry, self.entry.entry_id
+        ):
+            for domain, identifier in device.identifiers:
+                if domain == DOMAIN and identifier.startswith(identifier_prefix):
+                    account_id = identifier[len(identifier_prefix) :]
+                    if account_id:
+                        account_ids.add(account_id)
+        return account_ids
+
+    async def async_remove_codex_accounts(self, account_ids: set[str]) -> None:
+        """Remove Codex account state, stored metadata, entities, and devices."""
+        if not account_ids:
+            return
+
+        for account_id in account_ids:
+            self.accounts.pop((PROVIDER_CODEX_ACCOUNT, account_id), None)
+
+        entity_registry = er.async_get(self.hass)
+        unique_id_prefixes = {
+            f"{self.entry.entry_id}:{PROVIDER_CODEX_ACCOUNT}:{account_id}:"
+            for account_id in account_ids
+        }
+        for entity in er.async_entries_for_config_entry(
+            entity_registry, self.entry.entry_id
+        ):
+            if any(
+                entity.unique_id.startswith(prefix) for prefix in unique_id_prefixes
+            ):
+                entity_registry.async_remove(entity.entity_id)
+
+        device_registry = dr.async_get(self.hass)
+        account_identifiers = {
+            (
+                DOMAIN,
+                f"{self.entry.entry_id}:{PROVIDER_CODEX_ACCOUNT}:{account_id}",
+            )
+            for account_id in account_ids
+        }
+        for device in dr.async_entries_for_config_entry(
+            device_registry, self.entry.entry_id
+        ):
+            if device.identifiers & account_identifiers:
+                device_registry.async_remove_device(device.id)
+
+        self._update_known_account_counts()
+        await self._storage.async_save_accounts(self.account_states)
+        async_dispatcher_send(
+            self.hass,
+            accounts_changed_signal(self.entry.entry_id),
+        )
+        async_dispatcher_send(
+            self.hass,
+            integration_update_signal(self.entry.entry_id),
+        )
 
     @property
     def account_states(self) -> tuple[AccountState, ...]:
@@ -316,15 +407,14 @@ class AIUsageRuntime:
             account_id = str(record["account_id"])
             self.hass.async_create_task(self.async_refresh_codex_account(record))
             interval = int(options.get("collection_interval", 300))
+
+            def _poll_account(_now, record=record) -> None:
+                self.hass.async_create_task(self.async_refresh_codex_account(record))
+
             unsubscribe = async_track_time_interval(
                 self.hass,
-                lambda _now, record=record: self.async_refresh_codex_account(record),
-                timedelta(
-                    seconds=max(
-                        60,
-                        interval,
-                    )
-                ),
+                _poll_account,
+                timedelta(seconds=max(60, interval)),
             )
             self._codex_unsubscribers.append(unsubscribe)
             _LOGGER.debug("Scheduled Codex account polling for %s", account_id)
@@ -349,9 +439,23 @@ class AIUsageRuntime:
                 if err.status != HTTPStatus.UNAUTHORIZED:
                     raise
                 auth = await client.refresh(auth)
-                usage = await client.fetch_usage(auth)
                 self._update_codex_record_token(account_id, auth)
-            await self._apply_codex_usage(record, usage)
+                usage = await client.fetch_usage(auth)
+
+            reset_credits = None
+            try:
+                reset_credits = await client.fetch_rate_limit_reset_credits(auth)
+            except CodexApiError as err:
+                if err.status == HTTPStatus.UNAUTHORIZED:
+                    auth = await client.refresh(auth)
+                    self._update_codex_record_token(account_id, auth)
+                    usage = await client.fetch_usage(auth)
+                    reset_credits = await client.fetch_rate_limit_reset_credits(auth)
+                else:
+                    _LOGGER.debug(
+                        "Codex reset credits unavailable for %s: %s", account_id, err
+                    )
+            await self._apply_codex_usage(record, usage, reset_credits)
         except Exception as err:
             _LOGGER.warning("Codex usage collection failed for %s: %s", account_id, err)
             self._apply_codex_error(record, str(err))
@@ -360,6 +464,7 @@ class AIUsageRuntime:
         self,
         record: dict[str, Any],
         payload: dict[str, Any],
+        reset_credits: dict[str, Any] | None = None,
     ) -> None:
         """Apply normalized Codex usage to a dedicated account device."""
         now = datetime.now(UTC)
@@ -376,7 +481,7 @@ class AIUsageRuntime:
             )
             self.accounts[key] = account
 
-        normalized = normalize_codex_usage(payload)
+        normalized = normalize_codex_usage(payload, reset_credits)
         account.account_data = {
             "id": account_id,
             "id_kind": "provider_account_id",

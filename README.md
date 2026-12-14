@@ -7,45 +7,23 @@
   <strong>Track AI service usage inside Home Assistant.</strong>
 </p>
 
-<p align="center">
-  <a href="/hacs/repository/1255408258">
-    <img alt="Open in HACS" src="https://img.shields.io/badge/Open%20in%20HACS-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white">
-  </a>
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=alves-dev&repository=ai-usage&category=integration">
-    <img alt="Add as a custom repository" src="https://img.shields.io/badge/Add%20to%20HACS-18BC9C?style=for-the-badge&logo=github&logoColor=white">
-  </a>
-</p>
+![Version](https://img.shields.io/badge/Version-2026.12.0-41BDF5?style=flat-square)
+![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.4%2B-41BDF5?logo=homeassistant)
+![Marketplace](https://img.shields.io/badge/Marketplace-Default%20Repository-18BC9C?style=flat-square)
+[![Quality Gate](https://sonar.alves-dev.com/api/project_badges/measure?project=ai-usage&metric=alert_status)](https://sonar.alves-dev.com/dashboard?id=ai-usage)
+[![Coverage](https://sonar.alves-dev.com/api/project_badges/measure?project=ai-usage&metric=coverage)](https://sonar.alves-dev.com/dashboard?id=ai-usage)
 
-<p align="center">
-  <img alt="Home Assistant" src="https://img.shields.io/badge/Home%20Assistant-2026.4%2B-41BDF5?style=flat-square">
-  <img alt="HACS" src="https://img.shields.io/badge/HACS-Custom%20Integration-18BC9C?style=flat-square">
-  <img alt="Providers" src="https://img.shields.io/badge/Providers-Codex%20%7C%20Ollama%20Cloud-7C3AED?style=flat-square">
-  <img alt="Version" src="https://img.shields.io/badge/Version-2026.8.1-41BDF5?style=flat-square">
-</p>
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=alves-dev&repository=ai-usage&category=integration)
 
-<p align="center">
-   See the [Home Assistant compatibility matrix](docs/compatibility.md) for the tested integration and Home Assistant version combinations.
-</p>
-
-<p align="center">
-  <a href="https://sonar.alves-dev.com/dashboard?id=ai-usage">
-    <img alt="Quality Gate Status" src="https://sonar.alves-dev.com/api/project_badges/measure?project=ai-usage&metric=alert_status&token=sqb_ebd6127a5ab8462ca0c48146a5f8ca2c10b90bb4">
-  </a>
-  <a href="https://sonar.alves-dev.com/dashboard?id=ai-usage">
-    <img alt="Coverage" src="https://sonar.alves-dev.com/api/project_badges/measure?project=ai-usage&metric=coverage&token=sqb_ebd6127a5ab8462ca0c48146a5f8ca2c10b90bb4">
-  </a>
-  <a href="https://sonar.alves-dev.com/dashboard?id=ai-usage">
-    <img alt="Reliability Issues" src="https://sonar.alves-dev.com/api/project_badges/measure?project=ai-usage&metric=software_quality_reliability_issues&token=sqb_ebd6127a5ab8462ca0c48146a5f8ca2c10b90bb4">
-  </a>
-  <a href="https://sonar.alves-dev.com/dashboard?id=ai-usage">
-    <img alt="Security Rating" src="https://sonar.alves-dev.com/api/project_badges/measure?project=ai-usage&metric=software_quality_security_rating&token=sqb_ebd6127a5ab8462ca0c48146a5f8ca2c10b90bb4">
-  </a>
-</p>
+See the [Home Assistant compatibility matrix](docs/compatibility.md) for tested
+integration and Home Assistant version combinations.
 
 ## What It Is
 
-AI Usage is a custom Home Assistant integration that receives AI tool usage data
-and turns it into sensors.
+AI Usage brings AI plan usage into Home Assistant. Connect a Codex account
+directly, or feed usage data from supported external collectors through a
+webhook. Both paths create account devices and sensors for dashboards,
+automations, and history.
 
 It is designed for simple dashboard questions:
 
@@ -55,103 +33,69 @@ It is designed for simple dashboard questions:
 - Did a collector stop sending data?
 - How many AI accounts does Home Assistant know about?
 
-The integration currently supports data from [`Codex`, `Ollama Cloud`]:
+Webhook payloads currently support Codex and Ollama Cloud; the payload contract
+allows other providers to be added:
 
 <p>
-   <img src="docs/images/tools-supports.png" alt="Ollama" width="774">
+   <img src="docs/images/tools-supports.png" alt="Supported AI usage providers" width="774">
 </p>
-
 
 ## How It Works
 
-AI Usage supports two collection modes:
+There are two independent collection methods. You can use direct Codex
+connection and webhook collectors at the same time:
 
-1. **Webhook collectors** — the existing mode. A browser extension, local script,
-   or another collector sends a normalized payload to Home Assistant.
-2. **Codex Account Connection** — Home Assistant authenticates a ChatGPT/Codex
-   account with OAuth + PKCE, polls the Codex usage endpoint, and creates a
-   dedicated device with provider-specific entities.
+| Method | Setup | Data path |
+|---|---|---|
+| **Codex account connection** | Start **Connect Codex account** from the integration header and follow the sign-in instructions. | Home Assistant polls Codex and creates a device for the connected account. |
+| **Webhook collector** | Configure a webhook ID, then point a browser extension, script, or other collector at its webhook URL. | The collector sends a normalized payload that AI Usage validates and turns into account entities. |
 
-The webhook flow remains available and is not replaced by the direct connection.
-Direct accounts are stored in the integration options and refreshed automatically;
-access and refresh tokens are never written to logs.
+![AI Usage supports direct Codex connection and webhook collectors](docs/images/flow.svg)
 
-To connect an account, open the integration's **Configure** action in Home
-Assistant and choose **Connect Codex account**. The OAuth flow must be completed
-in the same Home Assistant instance where the integration is configured.
+### Connect a Codex account
 
-The direct Codex collector depends on endpoints used by the Codex/ChatGPT client
-and may need maintenance if OpenAI changes that interface.
+First add **AI Usage** from **Settings > Devices & services > Add integration**
+and enter a webhook ID. This creates the integration entry; the webhook is
+available if you want to use external collectors. Then click
+**Connect Codex account** beside **Add entry** in the integration header and
+follow the guided sign-in flow.
 
-An external collector sends data to a Home Assistant webhook. The integration
-validates that data, identifies the account, and updates sensors that you can use
-in dashboards, automations, and alerts.
+If the browser returns to a local callback address and shows a connection
+error, copy the full URL from the address bar, return to Home Assistant, and
+paste it into the form. The URL contains a temporary authorization code; do not
+share it. The connected account is polled automatically. Access and refresh
+tokens are stored with the integration configuration and are never written to
+logs.
 
-![flow.png](docs/images/flow.png)
+The integration header also provides **Remove connected Codex accounts** and
+**Change webhook ID**. Removing accounts clears their saved connection data
+and removes their account devices and entities from Home Assistant. The remove
+action stays available with no connected accounts and explains when there is
+nothing to remove.
 
-This makes it possible to use different sources in the future, such as browser
-extensions, local scripts, or other small collectors. If you want a ready-made
-option, you can use the browser extension at
-https://github.com/alves-dev/ai-usage-extension or implement your own collector.
+Direct Codex collection uses endpoints also used by Codex/ChatGPT clients. OpenAI
+may change them, which could require an integration update.
+
+### Use a webhook collector
+
+The webhook supports external collectors such as the
+[AI Usage browser extension](https://github.com/alves-dev/ai-usage-extension),
+local scripts, or your own implementation. They send a normalized payload to
+Home Assistant; see the [payload contract](docs/payload-contract.md) for its
+schema.
 
 ## What You See In Home Assistant
 
-The integration creates one main device for the webhook and separate devices for
-each identified AI account.
+AI Usage creates a main webhook device and a device for each account. Account
+sensors show provider status, plan, usage, remaining capacity, limit state, and
+reset time. Diagnostic sensors can be enabled when you need to investigate
+collector errors or stale data. Accounts connected directly through Codex
+appear as devices without waiting for an external collector to send a payload.
 
-### Main Webhook Device
-
-| Entity                            | Type          | What it shows                                                                                                         |
-|-----------------------------------|---------------|-----------------------------------------------------------------------------------------------------------------------|
-| `sensor.last_ingest_status`       | Sensor        | Result of the last webhook request handled by Home Assistant, such as `ok`, `invalid_json`, or `invalid_contract`.    |
-| `binary_sensor.webhook_problem`   | Binary sensor | Turns on when the last webhook request failed validation or ingestion.                                                |
-| `sensor.last_webhook_received_at` | Sensor        | When Home Assistant received the latest webhook request.                                                              |
-| `sensor.last_source`              | Sensor        | Collector source of the latest valid payload, such as `browser_extension` or `python_collector`. Disabled by default. |
-| `sensor.known_accounts`           | Sensor        | Number of AI accounts currently known by the integration.                                                             |
-| `sensor.last_unscoped_error`      | Sensor        | Last provider error that could not be tied to a specific account. Disabled by default.                                |
-
-### Account Devices
-
-| Entity                    | Type          | What it shows                                                                                                                                                                                |
-|---------------------------|---------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `sensor.account`          | Sensor        | Account label and account metadata, using the best available identifier from the payload.                                                                                                    |
-| `sensor.plan`             | Sensor        | Account plan from `account_data.plan.type`, such as `free`, `plus`, or `pro`. This is a normal account sensor, not a diagnostic-only sensor, because it can be useful in dashboards and automations. |
-| `sensor.status`           | Sensor        | Provider status for the latest account sample, such as `ok`, `not_authenticated`, `rate_limited`, or `provider_unavailable`.                                                                 |
-| `binary_sensor.problem`   | Binary sensor | Turns on when `sensor.status` is not `ok`.                                                                                                                                                   |
-| `sensor.last_sample_age`  | Sensor        | Age of the last sample received for that account, in minutes. Helps detect stale data even when the last status was `ok`.                                                                    |
-| `sensor.last_error`       | Sensor        | Last provider error code for the account, or `none` when the latest sample has no error. Disabled by default.                                                                                |
-| `sensor.collected_at`     | Sensor        | When the external collector read the usage data from the provider. Disabled by default.                                                                                                      |
-| `sensor.last_received_at` | Sensor        | When Home Assistant received that account sample. Disabled by default. Enable it to compare with `collected_at` for collector delay, queueing, or stale data.                                |
-| `sensor.source`           | Sensor        | Source that produced the account payload. Disabled by default.                                                                                                                               |
-| `sensor.request_count`    | Sensor        | Number of accepted samples received for that account. Disabled by default.                                                                                                                   |
-
-### Account Window Sensors
-
-For each item in `usage_data.windows`, the integration creates:
-
-| Entity pattern | Type | What it shows |
-|---|---|---|
-| `sensor.window_<id>_used_percent` | Sensor | Percent used in the window. |
-| `sensor.window_<id>_available_percent` | Sensor | Percent available, derived by the integration. |
-| `binary_sensor.window_<id>_limit_reached` | Binary sensor | Whether that window reached its limit. |
-| `sensor.window_<id>_reset_at` | Sensor | Timestamp of the next reset. |
-| `binary_sensor.available` | Binary sensor | Whether at least one account window remains available. |
-
-### Status And Limit Signals
-
-| Entity                        | Scope          | Use it for                    | Meaning                                                                                                                                      |
-|-------------------------------|----------------|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| `sensor.last_ingest_status`   | Webhook        | Collector and webhook health  | Whether Home Assistant accepted the last webhook request. This can fail even when the provider account itself is fine.                       |
-| `sensor.status`               | Account        | Provider sample health        | Whether the latest account sample was collected successfully from the provider. `ok` means the payload is valid and provider data is usable. |
-| `binary_sensor.problem`       | Account        | Account-level alerts          | Turns on when `sensor.status` is not `ok`. Use this for provider/account errors such as authentication or rate-limit failures.               |
-| `binary_sensor.available`     | Account        | Usage availability            | Whether at least one usage window remains available.                                                                                          |
-| `binary_sensor.window_*_limit_reached` | Account window | Limit alerts | Whether that specific usage window has reached its limit. |
-| `sensor.*_used_percent`       | Account window | Usage dashboards              | How much of a usage window has already been consumed.                                                                                        |
-| `sensor.*_available_percent`  | Account window | Remaining capacity dashboards | How much of a usage window is still available.                                                                                               |
-
-Some diagnostic entities are disabled by default to keep new installations
-focused on operational sensors. Enable them manually in Home Assistant when you
-need collector/source debugging, raw receive timestamps, or request counters.
+Direct Codex accounts also include
+`sensor.usage_limit_resets_available`, which reports available usage resets and
+their details. For the complete list of entities and their behavior, see the
+[device and sensor contract](docs/device-and-sensor-contract.md).
 
 ## Lovelace Card
 
@@ -165,8 +109,8 @@ remaining.
 
 ### Setup
 
-After the integration has received at least one account payload, add **AI
-Usage Windows** from the dashboard card picker. The integration serves and
+After an account exists through a webhook payload or a direct Codex connection,
+add **AI Usage Windows** from the dashboard card picker. The integration serves and
 registers the card automatically; no JavaScript copy or manual Lovelace
 resource is required. Restart Home Assistant after installing or updating the
 integration so the frontend loads the bundled module. Select the account
@@ -201,26 +145,20 @@ configured label is only the visible name. Use
 `warning_threshold` and `critical_threshold` to customize the visual warning
 levels; their defaults are `40` and `15` percent remaining.
 
-## HACS Installation
+## Marketplace availability
 
-If you have already added this repository to HACS, use:
+AI Usage is available in Marketplace's default catalog. Search for AI Usage
+under AI models and select Install. The repository also retains hacs.json
+for catalog validation.
 
-[![Open in HACS](https://img.shields.io/badge/Open%20AI%20Usage%20in%20HACS-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](/hacs/repository/1255408258)
+<!-- ha-marketplace:exclude-start -->
+## Installation from GitHub
 
-To add it as a custom repository:
-
-[![Add to HACS](https://img.shields.io/badge/Add%20Custom%20Repository-18BC9C?style=for-the-badge&logo=github&logoColor=white)](https://my.home-assistant.io/redirect/hacs_repository/?owner=alves-dev&repository=ai-usage&category=integration)
-
-Manual HACS setup:
-
-1. Open HACS.
-2. Go to **Integrations**.
-3. Open the three-dot menu.
-4. Choose **Custom repositories**.
-5. Add `https://github.com/alves-dev/ai-usage`.
-6. Select **Integration** as the category.
-7. Install **AI Usage**.
-8. Restart Home Assistant.
+Open the repository directly in your Home Assistant instance using the button
+above. For manual installation, copy custom_components/ai_usage into your Home
+Assistant configuration's custom_components/ directory and restart Home
+Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -229,7 +167,9 @@ After installing and restarting:
 1. Open **Settings > Devices & services**.
 2. Click **Add Integration**.
 3. Search for **AI Usage**.
-4. Choose a **Webhook endpoint ID**.
+4. Enter a **Webhook endpoint ID** to create the integration entry. This also
+   enables webhook collectors; you can connect Codex directly from the entry
+   header without setting up an external collector.
 
 The ID becomes part of the webhook URL. If the ID is:
 
@@ -247,15 +187,14 @@ Treat this ID as a secret. Use a long value that is hard to guess.
 
 ## After Configuration
 
-The integration only creates account sensors after it receives the first valid
-payload. If you just installed it and do not see Codex or Ollama Cloud sensors
-yet, that usually means no collector has sent data yet.
+Webhook account sensors appear after the first valid payload arrives. If no
+webhook account appears yet, check that your collector sent a payload
+successfully. A directly connected Codex account is created after sign-in and
+its first usage refresh succeeds.
 
-When the first valid sample arrives:
-
-- the account appears as a new device;
-- sensors are created automatically;
-- the account is saved so it comes back after restarting Home Assistant.
+For webhook setup, the integration header's **Change webhook ID** action lets
+you update the endpoint ID later. The **Connect Codex account** and **Remove
+connected Codex accounts** actions manage direct Codex connections.
 
 ## Privacy
 
@@ -268,61 +207,9 @@ AI Usage is designed to avoid sensitive identifiers in internal sensor IDs.
 
 ## Technical Documentation
 
-Technical details live outside the README so the HACS screen stays easier to
-read:
-
 - [Payload contract](docs/payload-contract.md)
 - [Device and sensor contract](docs/device-and-sensor-contract.md)
 - [AI Usage browser extension](https://github.com/alves-dev/ai-usage-extension)
 - [Home Assistant compatibility](docs/compatibility.md)
+- [Contributor guide](docs/development.md)
 - [Changelog](CHANGELOG.md)
-
-### Manual Collector
-
-Generate a valid payload without sending it:
-
-```bash
-python3 scripts/manual_collector.py
-```
-
-Send it to a webhook:
-
-```bash
-python3 scripts/manual_collector.py \
-  --url "http://homeassistant.local:8123/api/webhook/<WEBHOOK_ID>" \
-  --provider codex \
-  --short-used 80 \
-  --long-used 45
-```
-
-The webhook ID is a secret. The script sends only the normalized payload.
-
-### Versioning
-
-The integration and its maintained collectors use the Home Assistant-style
-format `YYYY.M.patch`, for example `2026.8.1`. Development builds use the
-`-dev` suffix, for example `2026.8.1-dev`. The stable release workflow reads
-the release version automatically from `custom_components/ai_usage/manifest.json`.
-After a version change is merged into `main`, it creates the tag and GitHub
-Release automatically. The develop workflow creates a prerelease using the
-same manifest version with `-dev` appended, for example `v2026.8.1-dev`.
-To prepare a new version locally, update all version sources with:
-
-```bash
-python3 scripts/set_version.py 2026.8.1
-```
-
-## Development
-
-Main commands for contributors:
-
-```bash
-uv sync
-uv run pytest
-uv run ruff check .
-uv run ruff format .
-scripts/validate-homeassistant-version.sh
-```
-
-Changes to payloads, sensors, or provider behavior should update the matching
-technical documentation in `docs/`.

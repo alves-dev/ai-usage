@@ -5,6 +5,9 @@
     "@alves-dev"
   ],
   "config_flow": true,
+  "categories": [
+    "ai_voice.ai_models"
+  ],
   "dependencies": [
     "frontend",
     "http",
@@ -14,5 +17,5 @@
   "iot_class": "cloud_push",
   "issue_tracker": "https://github.com/alves-dev/ai-usage/issues",
   "requirements": [],
-  "version": "2026.8.1"
+  "version": "2026.12.0"
 }
