@@ -9,7 +9,7 @@
           "webhook_id": "Webhook endpoint ID"
         },
         "data_description": {
-          "webhook_id": "Use letters, numbers, underscores, or hyphens. The request path uses /api/webhook/<your_id>."
+          "webhook_id": "Use letters, numbers, underscores, or hyphens. The request path uses /api/webhook/your_id."
         }
       },
       "reconfigure_webhook": {

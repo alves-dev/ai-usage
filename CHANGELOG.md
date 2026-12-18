@@ -3,6 +3,23 @@
 All user-relevant changes to this project are documented in this file.
 
 ---
+## Unreleased
+
+### Fixed
+
+- Corrected manifest key ordering and webhook help text so Hassfest validation
+  accepts the integration metadata and translations.
+
+## [2026.12.1] - 2026-12-18
+
+### Changed
+
+- Refresh direct Codex account usage every 60 seconds by default.
+- Apply the 60-second interval to existing connections that still have the
+  previous 300-second default.
+- Centralize periodic polling per config entry and use current account options
+  for each refresh cycle.
+
 ## [2026.12.0] - 2026-12-14
 
 ### Added

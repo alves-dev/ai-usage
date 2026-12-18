@@ -4,6 +4,7 @@ The table below describes the compatibility between the integration versions and
 
 | Integration Version | HA Version  Supported      | HA Version Not Supported |
 |---------------------|----------------------------|--------------------------|
+| `2026.12.1`         | `2026.4` `2026.6`          | ---                      |
 | `2026.12.0`         | `2026.4` `2026.6`          | ---                      |
 | `2026.8.1`          | `2026.8`                   | ---                      |
 | `2026.8.0`          | `2026.8`                   | ---                      |

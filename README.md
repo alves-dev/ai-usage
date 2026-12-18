@@ -7,7 +7,7 @@
   <strong>Track AI service usage inside Home Assistant.</strong>
 </p>
 
-![Version](https://img.shields.io/badge/Version-2026.12.0-41BDF5?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2026.12.1-41BDF5?style=flat-square)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.4%2B-41BDF5?logo=homeassistant)
 ![Marketplace](https://img.shields.io/badge/Marketplace-Default%20Repository-18BC9C?style=flat-square)
 [![Quality Gate](https://sonar.alves-dev.com/api/project_badges/measure?project=ai-usage&metric=alert_status)](https://sonar.alves-dev.com/dashboard?id=ai-usage)
