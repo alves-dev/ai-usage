@@ -28,7 +28,16 @@ connection.
 
 ## Outcomes
 
-Outcomes to be documented as the project evolves.
+- Direct Codex collection now uses one entry-level Home Assistant interval
+  callback. The callback reads the current configured accounts and schedules a
+  refresh for each one, while setup still performs an immediate refresh.
+- Centralizing the timer avoids one callback per account retaining an old
+  options record after a configuration update and makes periodic collection
+  independently testable.
+- The default collection interval is one minute, matching the minimum
+  supported interval so newly connected accounts receive timely updates.
+- The previous implicit default of 300 seconds is interpreted as the new
+  60-second default, so existing connections also adopt the shorter interval.
 
 ## Related
 

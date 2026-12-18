@@ -48,6 +48,7 @@ from .providers import PROVIDER_HANDLERS
 from .storage import AIUsageStorage
 
 _LOGGER = logging.getLogger(__name__)
+_LEGACY_CODEX_COLLECTION_INTERVAL = 300
 
 AccountCallback = Callable[[AccountState], None]
 
@@ -424,23 +425,49 @@ class AIUsageRuntime:
     def _setup_codex_accounts(self) -> None:
         """Schedule polling for internally connected Codex accounts."""
         options = getattr(self.entry, "options", {})
-        for record in options.get("codex_accounts", []):
-            if not isinstance(record, dict) or not record.get("account_id"):
-                continue
-            account_id = str(record["account_id"])
+        records = self._configured_codex_accounts(options)
+        if not records:
+            return
+
+        for record in records:
             self.hass.async_create_task(self.async_refresh_codex_account(record))
-            interval = int(options.get("collection_interval", 300))
 
-            def _poll_account(_now, record=record) -> None:
-                self.hass.async_create_task(self.async_refresh_codex_account(record))
+        interval = self._codex_collection_interval(options)
+        unsubscribe = async_track_time_interval(
+            self.hass,
+            self._async_poll_codex_accounts,
+            timedelta(seconds=interval),
+        )
+        self._codex_unsubscribers.append(unsubscribe)
+        _LOGGER.debug(
+            "Scheduled Codex account polling every %s seconds", interval
+        )
 
-            unsubscribe = async_track_time_interval(
-                self.hass,
-                _poll_account,
-                timedelta(seconds=max(60, interval)),
-            )
-            self._codex_unsubscribers.append(unsubscribe)
-            _LOGGER.debug("Scheduled Codex account polling for %s", account_id)
+    async def _async_poll_codex_accounts(self, _now: datetime) -> None:
+        """Refresh all currently configured Codex accounts."""
+        options = getattr(self.entry, "options", {})
+        for record in self._configured_codex_accounts(options):
+            await self.async_refresh_codex_account(record)
+
+    @staticmethod
+    def _configured_codex_accounts(options: dict[str, Any]) -> list[dict[str, Any]]:
+        """Return valid direct Codex account records from entry options."""
+        return [
+            record
+            for record in options.get("codex_accounts", [])
+            if isinstance(record, dict) and record.get("account_id")
+        ]
+
+    @staticmethod
+    def _codex_collection_interval(options: dict[str, Any]) -> int:
+        """Return the configured polling interval with a safe minimum."""
+        try:
+            interval = int(options.get("collection_interval", 60))
+        except (TypeError, ValueError):
+            interval = 60
+        if interval == _LEGACY_CODEX_COLLECTION_INTERVAL:
+            interval = 60
+        return max(60, interval)
 
     async def async_refresh_codex_account(self, record: dict[str, Any]) -> None:
         """Fetch and apply one internally connected Codex account."""

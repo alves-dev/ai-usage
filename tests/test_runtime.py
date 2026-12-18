@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -35,6 +35,8 @@ class FakeBus:
 
 EXPECTED_APPLY_DISPATCHES = 3
 TWO_POLLS = 2
+TWO_DIRECT_ACCOUNTS = 2
+ONE_MINUTE = 60
 NEW_ACCOUNT_DISPATCHES_FOR_TWO_POLLS = 5
 
 
@@ -156,6 +158,56 @@ async def test_runtime_setup_prunes_disconnected_codex_account_records() -> None
             await runtime.async_setup()
 
     runtime.async_remove_codex_accounts.assert_awaited_once_with({"acct-orphaned"})
+
+
+async def test_runtime_schedules_one_periodic_codex_poll_for_current_accounts() -> None:
+    """Periodic polling refreshes current options and is removed on unload."""
+    hass = _hass()
+    pending: list[object] = []
+    hass.async_create_task = pending.append
+    entry = _entry()
+    first_record = {"account_id": "acct-one", "token": {}}
+    second_record = {"account_id": "acct-two", "token": {}}
+    entry.options = {
+        "codex_accounts": [first_record, second_record],
+        "collection_interval": 90,
+    }
+    runtime = _runtime_instance(hass)
+    runtime.entry = entry
+    runtime.async_refresh_codex_account = AsyncMock()
+    unsubscribe = Mock()
+
+    with patch(
+        "custom_components.ai_usage.runtime.async_track_time_interval",
+        return_value=unsubscribe,
+    ) as track_interval:
+        runtime._setup_codex_accounts()
+
+        assert track_interval.call_args.args[2] == timedelta(seconds=90)
+        assert len(pending) == TWO_DIRECT_ACCOUNTS
+        for task in pending:
+            await task
+        runtime.async_refresh_codex_account.reset_mock()
+
+        callback = track_interval.call_args.args[1]
+        entry.options["codex_accounts"] = [second_record]
+        await callback(datetime.now(UTC))
+
+    runtime.async_refresh_codex_account.assert_awaited_once_with(second_record)
+    await runtime.async_unload()
+    unsubscribe.assert_called_once_with()
+
+
+def test_runtime_codex_collection_interval_defaults_to_one_minute() -> None:
+    """Missing or invalid intervals use the supported one-minute minimum."""
+    assert AIUsageRuntime._codex_collection_interval({}) == ONE_MINUTE
+    assert (
+        AIUsageRuntime._codex_collection_interval({"collection_interval": "bad"})
+        == ONE_MINUTE
+    )
+    assert AIUsageRuntime._codex_collection_interval({"collection_interval": 300}) == (
+        ONE_MINUTE
+    )
 
 
 async def test_runtime_removes_codex_account_data_and_registry_entries() -> None:

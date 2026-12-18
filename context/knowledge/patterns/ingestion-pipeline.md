@@ -16,6 +16,12 @@ Keep transport-specific parsing at the boundary. Pass a validated envelope and
 context to the ingestion service, resolve stable account identity, update
 runtime state, persist it, and publish updates for entities.
 
+For internally collected providers, schedule one Home Assistant time-interval
+callback per config entry. The callback should read current config-entry
+options, schedule each account refresh, and be unsubscribed during unload.
+Perform one immediate refresh during setup so entities do not wait for the
+first interval.
+
 ## Example
 
 ```python
@@ -33,6 +39,7 @@ result = await ingestion.async_ingest_payload(
   coordinates updates.
 - `custom_components/ai_usage/ingestion.py` — applies validated data to state.
 - `custom_components/ai_usage/storage.py` — restores and persists account state.
+- `custom_components/ai_usage/runtime.py` — schedules direct Codex collection.
 
 ## Related
 

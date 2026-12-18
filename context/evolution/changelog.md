@@ -29,6 +29,20 @@
 *This file records the state documented from the existing codebase.*
 *Future context changes will be recorded below.*
 
+## 2026-12-18 — Hassfest metadata validation
+
+- Aligned manifest keys with Hassfest's required ordering.
+- Removed angle-bracket placeholder syntax from webhook translation text so it
+  is not interpreted as HTML.
+
+## 2026-12-18 — Periodic direct Codex collection
+
+- Centralized direct Codex polling into one entry-level timer that reads the
+  current connected-account options on every interval.
+- Preserved the immediate refresh at setup and added coverage for the periodic
+  callback and timer cleanup.
+- Changed the default direct Codex collection interval to 60 seconds.
+
 ## 2026-12-14 — SonarQube quality findings
 
 - Refactored the webhook runtime setup and presentation helpers to reduce
